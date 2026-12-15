@@ -13,7 +13,8 @@ import { Mark } from './Identity'
 import { Avatar } from './Avatar'
 import { Studio } from './Studio'
 import { Radar } from './Radar'
-import { canonical, groups, levels, match, catalog } from './model'
+import { groups, levels, match, catalog } from './model'
+import { searchPeers } from './search'
 import { rankedPeers, type State, type Student, type Send } from './core'
 export type Peer = Student & ReturnType<typeof match> & { active: boolean }
 export type Open = (s: Peer, compose: boolean) => void
@@ -180,6 +181,7 @@ export function Directory({
   radar,
 }: State & { me: Student; send: Send; busy: boolean; error: string; radar: boolean }) {
   const [q, search] = useState(''),
+    [scope, setScope] = useState<'all' | 'teach' | 'learn'>('all'),
     [category, choose] = useState(''),
     [level, setLevel] = useState(''),
     [only, toggle] = useState(false)
@@ -187,21 +189,20 @@ export function Directory({
   const open: Open = (student, compose) => show({ id: student.id, compose })
   function reset() {
     search('')
+    setScope('all')
     choose('')
     setLevel('')
     toggle(false)
   }
   const all = rankedPeers(me, students, swaps)
   const student = all.find((p) => p.id === modal?.id)
-  const peers = all.filter(
-      (s) =>
-        (!category || s.offer.some((k) => catalog[category as keyof typeof catalog].includes(k))) &&
-        (!level || level === s.level) &&
-        (!only || s.reciprocal) &&
-        [s.name, s.dept, s.category, ...s.offer, ...s.want].some((value) =>
-          canonical(value).includes(canonical(q)),
-        ),
-    )
+  const eligible = all.filter(
+    (s) =>
+      (!category || s.offer.some((k) => catalog[category as keyof typeof catalog].includes(k))) &&
+      (!level || level === s.level) &&
+      (!only || s.reciprocal),
+  )
+  const peers = searchPeers(eligible, q, scope)
   return (
     <section className={radar ? 'directory dark' : 'directory'}>
       <div className="headline">
@@ -213,7 +214,8 @@ export function Directory({
             aria-label="Search students and skills"
             value={q}
             onChange={(e) => search(e.target.value)}
-            placeholder="Search students, skills or departments…"
+            placeholder={scope === 'teach' ? 'Search skills students teach…' : scope === 'learn' ? 'Search skills students want…' : 'Search students, skills or departments…'}
+            maxLength={160}
           />
         </label>
       </div>
@@ -251,6 +253,11 @@ export function Directory({
             ))}
           </select>
         )}
+        <select aria-label="Search in" value={scope} onChange={(e) => setScope(e.target.value as 'all' | 'teach' | 'learn')}>
+          <option value="all">Search all</option>
+          <option value="teach">Teaches</option>
+          <option value="learn">Wants to learn</option>
+        </select>
         <select aria-label="Proficiency" value={level} onChange={(e) => setLevel(e.target.value)}>
           <option value="">All levels</option>
           {levels.map((l) => (
@@ -269,7 +276,7 @@ export function Directory({
         <div className="empty">
           <ScanSearch />
           <h2>No students found</h2>
-          <p>Try a broader skill or remove a filter.</p>
+          <p>{q.trim() ? 'Try another spelling, a shorter query or Search all. Clear filters to see every student.' : 'No students match these filters. Clear filters to see every student.'}</p>
           <button className="secondary" onClick={reset}>
             Clear filters
           </button>
@@ -279,7 +286,7 @@ export function Directory({
       ) : (
         <div className="grid">
           {peers.map((p, i) => (
-            <PeerCard key={p.id} p={p} open={open} featured={i === 0 && p.reciprocal} />
+            <PeerCard key={p.id} p={p} open={open} featured={!q.trim() && i === 0 && p.reciprocal} />
           ))}
         </div>
       )}
