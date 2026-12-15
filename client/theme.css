@@ -1,0 +1,82 @@
+.themeSwitch {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #626960;
+  color: inherit;
+}
+.themeSwitch svg { transition: rotate .3s }
+.themeSwitch:hover svg { rotate: 30deg }
+.entry + .themeSwitch {
+  position: absolute;
+  top: 20px;
+  right: 3vw;
+  z-index: 2;
+}
+.themeSwitch:hover, .themeSwitch:focus-visible { border-color: currentColor }
+@media (max-width: 760px) {
+  .entry + .themeSwitch { top: 12px; color: #f3f4ef; background: #101110 }
+  header .account { gap: 6px }
+  header .account a { max-width: 27vw }
+  header .account .themeSwitch { border: none }
+}
+@media (max-width: 470px) {
+  header .account a span:last-child { display: none }
+}
+@media (min-width: 1001px) {
+  .network { height: clamp(585px, calc(100svh - 212px), 1200px) }
+  .radar.expanded { padding: 10px 1vw; gap: 1.5vw; grid-template-columns: minmax(0, 1fr) clamp(320px, 25vw, 445px) }
+  .expanded .network { height: calc(100svh - 78px) }
+}
+.network .pin { transition: transform .38s cubic-bezier(.22,.8,.26,1) }
+.network .pin[aria-pressed=true] .radialName { letter-spacing: .25px }
+.grid .peer:nth-child(4) { animation-delay: .12s }
+.grid .peer:nth-child(5) { animation-delay: .16s }
+.grid .peer:nth-child(6) { animation-delay: .2s }
+.suggestion { margin: 16px 0 }
+.detail .matchInfo p { color: #e6e7e2 }
+.primary:active, .themeSwitch:active { scale: .97 }
+@media (prefers-reduced-motion: no-preference) {
+  :root, .entry, .peer, fieldset, .record, dialog, .metrics button {
+    transition-property: background-color, color, border-color, box-shadow, translate;
+    transition-duration: .22s;
+  }
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --canvas: #151815;
+  --surface: #222622;
+  --border: #545c53;
+  --dim: #bcc5ba;
+  --muted: #aeb9ac;
+  --danger: #ffab92;
+  color: #f3f4ef;
+}
+[data-theme=dark] :is(header, footer, .print, .portrait, .dark, .cover, .passport, .duet, .matchInfo, .cardActions, .primary, .secondary:hover) {
+  --surface: #f3f4ef;
+}
+[data-theme=dark] :is(.sheet .link, .field, .field input, dialog, .secondary:not(:hover), .search, .editor input, .editor textarea, .editor select, dialog input, dialog textarea, .filters select) {
+  color: #f3f4ef;
+}
+[data-theme=dark] :is(input, textarea)::placeholder { color: #adb7ab }
+[data-theme=dark] :is(.entry .field:focus-within, .demo button:hover, .filters select, .search, .editor input, .editor textarea, .editor select, dialog input, dialog textarea) {
+  background: #181c18;
+}
+[data-theme=dark] :is(.sheet .link, .search, .categories, .categories button, .metrics, dialog, .primary, .secondary, .peer, .record, .choices button, .switch button) {
+  border-color: var(--border);
+}
+[data-theme=dark] :is(.peer.recommended, .entry .field:focus-within, .peer:hover, .matchNote) { border-color: var(--accent) }
+[data-theme=dark] :is(.facts > div:last-child, .record p, .detail p, .peer p, .demo button small) { color: #ccd4c9 }
+[data-theme=dark] .filters input { accent-color: var(--accent) }
+[data-theme=dark] .sheet [role=alert], [data-theme=dark] .editor [role=alert] { color: var(--danger) }
+[data-theme=dark] .categories button[aria-pressed=true],
+[data-theme=dark] .choices button[aria-pressed=true] { color: var(--accent); border-color: var(--accent) }
+[data-theme=dark] .record.Pending .actions strong, [data-theme=dark] .skip { color: var(--ink) }
+[data-theme=dark] .dark .search input { color: #f3f4ef }
+[data-theme=dark] .demo summary:hover svg:first-child { color: var(--accent) }
+[data-theme=dark] legend { color: var(--accent) }
+[data-theme=dark] .dark .filters select { background-color: #181c18 }
+[data-theme=dark] .access { background: #1a1d1a }
+[data-theme=dark] .access .field { background: #111411 }
+[data-theme=dark] .access .field:focus-within { border-color: var(--accent) }
