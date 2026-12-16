@@ -72,17 +72,19 @@
   color: #a9baa8;
   pointer-events: none;
 }
-.instrument :is(.network, .orbits) {
+.instrument .network {
   display: block;
   height: clamp(505px, calc(100svh - 322px), 1100px);
 }
-.instrument.expanded :is(.network, .orbits) {
+.instrument.expanded .network {
   height: calc(100svh - 151px);
   min-height: 470px;
 }
+.networkLayers { position: relative; }
 .orbits {
   position: absolute;
-  inset: auto 0 0;
+  inset: 0;
+  height: 100%;
   width: 100%;
   pointer-events: none;
   contain: strict;
@@ -298,8 +300,8 @@
   .radar.instrument {
     grid-template-columns: minmax(0, 1fr);
   }
-  .instrument :is(.network, .orbits),
-  .instrument.expanded :is(.network, .orbits) {
+  .instrument .network,
+  .instrument.expanded .network {
     height: auto;
     aspect-ratio: 1.27;
     min-height: 0;
@@ -343,8 +345,8 @@
   .coordinates {
     display: none;
   }
-  .instrument :is(.network, .orbits),
-  .instrument.expanded :is(.network, .orbits) {
+  .instrument .network,
+  .instrument.expanded .network {
     aspect-ratio: 1;
   }
   .instrument .triangle {

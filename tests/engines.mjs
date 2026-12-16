@@ -92,9 +92,13 @@ try {
       await check('query', true)
       await page.locator('nav a[href="#radar"]').click()
       await page.locator('.network').waitFor()
-      const rings = await page.locator('.orbits').boundingBox()
-      const map = await page.locator('.network').boundingBox()
-      for(const key of ['width','height','x','y']) assert.ok(Math.abs(rings[key]-map[key])<1, 'Misaligned rings: '+key)
+      // Read both layers in one frame, including during the page entrance transition.
+      const [rings, map] = await page.evaluate(() =>
+        ['.orbits', '.network'].map(selector => document.querySelector(selector).getBoundingClientRect().toJSON())
+      )
+      for (const key of ['width', 'height', 'x', 'y']) {
+        assert.ok(Math.abs(rings[key]-map[key])<1, 'Misaligned rings: '+key+' '+rings[key]+' vs '+map[key])
+      }
       await field.fill('Students teaching Python who want Graphic Design')
       await field.press('Enter')
       assert.equal(await page.locator('.pin').count(), 1)

@@ -146,30 +146,6 @@ export function Network({
   const viewBox = `${-350 * stretch} -350 ${700 * stretch} 700`
   return (
     <div className="scope">
-      <svg className="orbits" aria-hidden="true" viewBox={viewBox}>
-        <g style={transform}>
-          <g transform={`scale(${stretch} 1)`} stroke="#505950" fill="none">
-            <circle r="258" fill="#121914" fillOpacity=".5" />
-            <circle
-              className="orbit"
-              r="290"
-              pathLength="100"
-              stroke="#899389"
-              strokeWidth="2"
-              strokeDasharray="10 2 1 12"
-            />
-            <circle
-              className="orbit inner"
-              r="87"
-              pathLength="100"
-              stroke={lime}
-              strokeWidth="3"
-              strokeDasharray="6 2 1 41"
-              opacity=".72"
-            />
-          </g>
-        </g>
-      </svg>
       <div className="coordinates" aria-hidden="true">
         {Math.round(offset[0])} X &nbsp; {Math.round(offset[1])} Y
       </div>
@@ -192,210 +168,236 @@ export function Network({
           <Minus />
         </button>
       </div>
-      <svg
-        className="network"
-        ref={canvas}
-        viewBox={viewBox}
-        aria-label="Student connections"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === '+' || e.key === '=') adjust(0.5)
-          if (e.key === '-') adjust(-0.5)
-          if (e.key === '0') adjust(1 - scale)
-          const delta: Record<string, number[]> = {
-            ArrowUp: [0, 50],
-            ArrowDown: [0, -50],
-            ArrowLeft: [50, 0],
-            ArrowRight: [-50, 0],
-          }
-          if (delta[e.key] && scale > 1) {
-            e.preventDefault()
-            const limit = center * (scale - 1)
-            const [dx, dy] = delta[e.key]
-            pan([clamp(offset[0] + dx, limit * stretch), clamp(offset[1] + dy, limit)])
-          }
-        }}
-        style={{ touchAction: scale === 1 ? 'pan-y' : 'none', cursor: scale === 1 ? 'default' : 'grab' }}
-        onPointerDown={(e) => {
-          if (scale === 1 || (e.target as Element).closest('[role=button]')) return
-          e.currentTarget.setPointerCapture(e.pointerId)
-          drag.current = [e.clientX, e.clientY, ...offset]
-          e.currentTarget.classList.add('dragging')
-        }}
-        onPointerMove={(e) => {
-          if (!e.currentTarget.hasPointerCapture(e.pointerId) || !drag.current.length) return
-          const [x, y, u, v] = drag.current
-          const rect = e.currentTarget.getBoundingClientRect()
-          const f = 700 / Math.min(rect.width, rect.height),
-            limit = center * (scale - 1)
-          pan([clamp(u + (e.clientX - x) * f, limit * stretch), clamp(v + (e.clientY - y) * f, limit)])
-        }}
-        onLostPointerCapture={(e) => {
-          drag.current = []
-          e.currentTarget.classList.remove('dragging')
-        }}
-      >
-        <g className="pan" style={transform}>
-          <Grid stretch={stretch} />
-          {threads.map(({ p, q, d, reciprocal }) => {
-            const highlight = p === selected || q === selected
-            return (
-              <path
-                key={p.id + '-' + q.id}
-                d={d}
-                fill="none"
-                stroke={reciprocal ? lime : '#a9b7ae'}
-                strokeWidth={highlight ? 1.6 : 1}
-                opacity={highlight ? 0.62 : 0.13}
-                className="thread"
+      <div className="networkLayers">
+        <svg className="orbits" aria-hidden="true" viewBox={viewBox}>
+          <g style={transform}>
+            <g transform={`scale(${stretch} 1)`} stroke="#505950" fill="none">
+              <circle r="258" fill="#121914" fillOpacity=".5" />
+              <circle
+                className="orbit"
+                r="290"
+                pathLength="100"
+                stroke="#899389"
+                strokeWidth="2"
+                strokeDasharray="10 2 1 12"
               />
-            )
-          })}
-          <AnimatePresence initial={false}>
-            {points.map(({ p, x, y }) => {
-              if (!p.score) return null
-              const color = p.reciprocal ? lime : silver
-              const active = p === selected
-              const split = active && p.reciprocal
-              const curve = (k: number) => ` Q${x * 0.48 + y * k} ${y * 0.48 - x * k} `
-              const bend = curve(split ? 0.25 : 0.38)
-              const out = 'M0 0' + bend + x + ' ' + y,
-                into = 'M' + x + ' ' + y + (split ? curve(-0.25) : bend) + '0 0'
+              <circle
+                className="orbit inner"
+                r="87"
+                pathLength="100"
+                stroke={lime}
+                strokeWidth="3"
+                strokeDasharray="6 2 1 41"
+                opacity=".72"
+              />
+            </g>
+          </g>
+        </svg>
+        <svg
+          className="network"
+          ref={canvas}
+          viewBox={viewBox}
+          aria-label="Student connections"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === '+' || e.key === '=') adjust(0.5)
+            if (e.key === '-') adjust(-0.5)
+            if (e.key === '0') adjust(1 - scale)
+            const delta: Record<string, number[]> = {
+              ArrowUp: [0, 50],
+              ArrowDown: [0, -50],
+              ArrowLeft: [50, 0],
+              ArrowRight: [-50, 0],
+            }
+            if (delta[e.key] && scale > 1) {
+              e.preventDefault()
+              const limit = center * (scale - 1)
+              const [dx, dy] = delta[e.key]
+              pan([clamp(offset[0] + dx, limit * stretch), clamp(offset[1] + dy, limit)])
+            }
+          }}
+          style={{ touchAction: scale === 1 ? 'pan-y' : 'none', cursor: scale === 1 ? 'default' : 'grab' }}
+          onPointerDown={(e) => {
+            if (scale === 1 || (e.target as Element).closest('[role=button]')) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            drag.current = [e.clientX, e.clientY, ...offset]
+            e.currentTarget.classList.add('dragging')
+          }}
+          onPointerMove={(e) => {
+            if (!e.currentTarget.hasPointerCapture(e.pointerId) || !drag.current.length) return
+            const [x, y, u, v] = drag.current
+            const rect = e.currentTarget.getBoundingClientRect()
+            const f = 700 / Math.min(rect.width, rect.height),
+              limit = center * (scale - 1)
+            pan([clamp(u + (e.clientX - x) * f, limit * stretch), clamp(v + (e.clientY - y) * f, limit)])
+          }}
+          onLostPointerCapture={(e) => {
+            drag.current = []
+            e.currentTarget.classList.remove('dragging')
+          }}
+        >
+          <g className="pan" style={transform}>
+            <Grid stretch={stretch} />
+            {threads.map(({ p, q, d, reciprocal }) => {
+              const highlight = p === selected || q === selected
               return (
-                <motion.g
-                  key={p.id}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: reduced ? 0 : 0.2 }}
-                >
-                  <path
-                    key={String(active)}
-                    d={p.teach.length ? out : into}
-                    pathLength="1"
-                    fill="none"
-                    className={active ? 'wire' : ''}
-                    opacity={active ? 1 : p.reciprocal ? 0.48 : 0.24}
-                    stroke={color}
-                    strokeDasharray={!active && !p.reciprocal ? '0.025 0.016' : undefined}
-                    strokeWidth={active ? 3 : p.reciprocal ? 2 : 1.5}
-                  />
-                  {split && (
-                    <path
-                      d={into}
-                      className="wire"
-                      pathLength="1"
-                      fill="none"
-                      stroke={lime}
-                      strokeWidth="2"
-                    />
-                  )}
-                  {active &&
-                    !reduced &&
-                    [p.teach.length ? out : '', p.learn.length ? into : ''].map(
-                      (path, i) =>
-                        path && <Pulse key={path} path={path} color={color} delay={i ? 0.85 : 0.5} />,
-                    )}
-                </motion.g>
+                <path
+                  key={p.id + '-' + q.id}
+                  d={d}
+                  fill="none"
+                  stroke={reciprocal ? lime : '#a9b7ae'}
+                  strokeWidth={highlight ? 1.6 : 1}
+                  opacity={highlight ? 0.62 : 0.13}
+                  className="thread"
+                />
               )
             })}
-          </AnimatePresence>
-          <g className="origin">
-            <circle
-              r={compact ? 50 : 41}
-              fill="#101110"
-              stroke={lime}
-              strokeDasharray="1 4"
-              strokeWidth="2"
-            />
-            <circle r={compact ? 44 : 35} fill={lime} />
-            <Face person={me} r={compact ? 40 : 32} />
-            <text
-              y={compact ? 76 : 61}
-              textAnchor="middle"
-              fontSize={compact ? 26 : 17}
-              fill={lime}
-              fontWeight="bold"
-            >
-              YOU
-            </text>
-          </g>
-          {points.map(({ p, x, y, label }) => {
-            const active = selected === p,
-              color = p.reciprocal ? lime : p.score ? silver : '#738078'
-            return (
-              <g key={p.id} className="pinPosition" transform={'translate(' + x + ' ' + y + ')'}>
-                <g
-                  className="pin"
-                  role="button"
-                  tabIndex={0}
-                  aria-pressed={active}
-                  aria-label={'Select ' + p.name}
-                  onClick={() => pick(p.id)}
-                  onKeyDown={(e) => {
-                    if (['Enter', ' '].includes(e.key)) {
-                      e.preventDefault()
-                      pick(p.id)
-                    }
-                  }}
-                  onFocus={(e) => {
-                    if (scale > 1 && e.currentTarget.matches(':focus-visible')) {
-                      const limit = center * (scale - 1)
-                      pan([clamp(-x * scale, limit * stretch), clamp(-y * scale, limit)])
-                    }
-                  }}
-                >
-                  {active && (
-                    <circle
-                      r={r + 8}
-                      stroke={lime}
-                      strokeDasharray="16 6"
-                      strokeWidth="2"
+            <AnimatePresence initial={false}>
+              {points.map(({ p, x, y }) => {
+                if (!p.score) return null
+                const color = p.reciprocal ? lime : silver
+                const active = p === selected
+                const split = active && p.reciprocal
+                const curve = (k: number) => ` Q${x * 0.48 + y * k} ${y * 0.48 - x * k} `
+                const bend = curve(split ? 0.25 : 0.38)
+                const out = 'M0 0' + bend + x + ' ' + y,
+                  into = 'M' + x + ' ' + y + (split ? curve(-0.25) : bend) + '0 0'
+                return (
+                  <motion.g
+                    key={p.id}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: reduced ? 0 : 0.2 }}
+                  >
+                    <path
+                      key={String(active)}
+                      d={p.teach.length ? out : into}
+                      pathLength="1"
                       fill="none"
-                      className="lock"
+                      className={active ? 'wire' : ''}
+                      opacity={active ? 1 : p.reciprocal ? 0.48 : 0.24}
+                      stroke={color}
+                      strokeDasharray={!active && !p.reciprocal ? '0.025 0.016' : undefined}
+                      strokeWidth={active ? 3 : p.reciprocal ? 2 : 1.5}
                     />
-                  )}
-                  {active && <circle r={r + 4} stroke={lime} strokeWidth="6" opacity=".23" fill="none" />}
-                  <circle
-                    className="ring"
-                    r={r}
-                    fill="#101110"
-                    stroke={color}
-                    strokeWidth={p.score ? 3 : 1.6}
-                  />
-
-                  {label && (
-                    <g transform={'translate(' + label.x + ' ' + label.y + ')'}>
-                      <rect
-                        x={-label.width / 2 - 2}
-                        y={compact ? -17 : -12}
-                        width={label.width + 4}
-                        height={compact ? 34 : 24}
-                        fill={active ? lime : '#101511'}
+                    {split && (
+                      <path
+                        d={into}
+                        className="wire"
+                        pathLength="1"
+                        fill="none"
+                        stroke={lime}
+                        strokeWidth="2"
                       />
-                      <text
-                        className="radialName"
-                        textAnchor="middle"
-                        y={compact ? 9 : 6}
-                        fill={active ? '#101110' : p.score ? silver : '#b2beb5'}
-                        fontWeight="bold"
-                        fontSize={compact ? 28 : 18}
-                        textLength={label.width - 6}
-                        lengthAdjust="spacingAndGlyphs"
-                      >
-                        {label.name}
-                      </text>
-                    </g>
-                  )}
+                    )}
+                    {active &&
+                      !reduced &&
+                      [p.teach.length ? out : '', p.learn.length ? into : ''].map(
+                        (path, i) =>
+                          path && <Pulse key={path} path={path} color={color} delay={i ? 0.85 : 0.5} />,
+                      )}
+                  </motion.g>
+                )
+              })}
+            </AnimatePresence>
+            <g className="origin">
+              <circle
+                r={compact ? 50 : 41}
+                fill="#101110"
+                stroke={lime}
+                strokeDasharray="1 4"
+                strokeWidth="2"
+              />
+              <circle r={compact ? 44 : 35} fill={lime} />
+              <Face person={me} r={compact ? 40 : 32} />
+              <text
+                y={compact ? 76 : 61}
+                textAnchor="middle"
+                fontSize={compact ? 26 : 17}
+                fill={lime}
+                fontWeight="bold"
+              >
+                YOU
+              </text>
+            </g>
+            {points.map(({ p, x, y, label }) => {
+              const active = selected === p,
+                color = p.reciprocal ? lime : p.score ? silver : '#738078'
+              return (
+                <g key={p.id} className="pinPosition" transform={'translate(' + x + ' ' + y + ')'}>
+                  <g
+                    className="pin"
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={active}
+                    aria-label={'Select ' + p.name}
+                    onClick={() => pick(p.id)}
+                    onKeyDown={(e) => {
+                      if (['Enter', ' '].includes(e.key)) {
+                        e.preventDefault()
+                        pick(p.id)
+                      }
+                    }}
+                    onFocus={(e) => {
+                      if (scale > 1 && e.currentTarget.matches(':focus-visible')) {
+                        const limit = center * (scale - 1)
+                        pan([clamp(-x * scale, limit * stretch), clamp(-y * scale, limit)])
+                      }
+                    }}
+                  >
+                    {active && (
+                      <circle
+                        r={r + 8}
+                        stroke={lime}
+                        strokeDasharray="16 6"
+                        strokeWidth="2"
+                        fill="none"
+                        className="lock"
+                      />
+                    )}
+                    {active && <circle r={r + 4} stroke={lime} strokeWidth="6" opacity=".23" fill="none" />}
+                    <circle
+                      className="ring"
+                      r={r}
+                      fill="#101110"
+                      stroke={color}
+                      strokeWidth={p.score ? 3 : 1.6}
+                    />
+
+                    {label && (
+                      <g transform={'translate(' + label.x + ' ' + label.y + ')'}>
+                        <rect
+                          x={-label.width / 2 - 2}
+                          y={compact ? -17 : -12}
+                          width={label.width + 4}
+                          height={compact ? 34 : 24}
+                          fill={active ? lime : '#101511'}
+                        />
+                        <text
+                          className="radialName"
+                          textAnchor="middle"
+                          y={compact ? 9 : 6}
+                          fill={active ? '#101110' : p.score ? silver : '#b2beb5'}
+                          fontWeight="bold"
+                          fontSize={compact ? 28 : 18}
+                          textLength={label.width - 6}
+                          lengthAdjust="spacingAndGlyphs"
+                        >
+                          {label.name}
+                        </text>
+                      </g>
+                    )}
+                  </g>
+                  <g pointerEvents="none" aria-hidden="true">
+                    <Face person={p} r={r - 3} />
+                  </g>
                 </g>
-                <g pointerEvents="none" aria-hidden="true">
-                  <Face person={p} r={r - 3} />
-                </g>
-              </g>
-            )
-          })}
-        </g>
-      </svg>
+              )
+            })}
+          </g>
+        </svg>
+      </div>
     </div>
   )
 }
