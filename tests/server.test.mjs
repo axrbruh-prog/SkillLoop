@@ -100,6 +100,7 @@ test('independent registrations, photo privacy, edited search, agreement and res
   const b = await create('register', { ...credentials, email: 'peer@example.test' })
   assert.equal((await request('register', credentials)).status, 409)
   assert.equal((await save(a, profiles[0])).status, 200)
+  assert.deepEqual((await state(b)).students, [])
   const photo =
     'data:image/webp;base64,' +
     (

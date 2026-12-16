@@ -115,7 +115,7 @@ export async function decodePicture(value) {
   if (data.toString('base64') !== match[2]) invalid()
   if (
     match[1] === 'webp'
-      ? data.toString('ascii', 0, 4) !== 'RIFF' || data.toString('ascii', 8, 12) !== 'WEBP'
+      ? data.toString('latin1', 0, 4) !== 'RIFF' || data.toString('latin1', 8, 12) !== 'WEBP'
       : data[0] !== 255 || data[1] !== 216
   )
     invalid()

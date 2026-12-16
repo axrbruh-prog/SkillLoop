@@ -15,7 +15,7 @@ import {
   readCookie,
   decodePicture,
 } from './security.mjs'
-import { skills, unique, catalog, groups, levels } from './client/model.js'
+import { check, clean, lifetime, validateProfile } from './validation.mjs'
 
 const app = express()
 const production = process.argv.includes('--production')
@@ -23,17 +23,6 @@ const random = () => randomBytes(32).toString('hex')
 const digest = (t) => createHash('sha256').update(t).digest('hex')
 const derive = (password, salt) =>
   promisify(scrypt)(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 })
-function check(ok, message = 'Check the information and try again.', status = 400) {
-  if (!ok) throw Object.assign(new Error(message), { status, public: true })
-}
-const clean = (s, max = 150) => {
-  check(
-    typeof s === 'string' && s.trim().length > 0 && s.trim().length <= max,
-    'Complete all fields within the character limits.',
-  )
-  return s.trim()
-}
-const lifetime = 7 * 86400000
 protect(app)
 const sandboxes = new Map()
 const demoLifetime = 3600000
@@ -147,9 +136,9 @@ app.use('/api', (req, res, next) => {
   next()
 })
 // Partners keep access to agreement identities when someone opts out.
-const visible = `(users.id=? OR (demo=? AND coalesce(json_extract(profile,'$.hidden'),0)=0)
+const visible = `(users.id=? OR (demo=? AND EXISTS (SELECT 1 FROM users AS viewer WHERE viewer.id=? AND viewer.profile IS NOT NULL) AND coalesce(json_extract(profile,'$.hidden'),0)=0)
   OR users.id IN (SELECT recipient FROM swaps WHERE sender=? UNION SELECT sender FROM swaps WHERE recipient=?))`
-const access = (req) => [req.uid, Number(req.store !== permanent), req.uid, req.uid]
+const access = (req) => [req.uid, Number(req.store !== permanent), req.uid, req.uid, req.uid]
 function state(req, res) {
   const students = req.store
     .query(
@@ -187,36 +176,7 @@ app.get('/api/pictures/:id', (req, res) => {
 
 app.post('/api/profile', async (req, res) => {
   const b = req.body
-  check(!('id' in b) || b.id === req.uid, 'You can only edit your own profile.', 403)
-  const list = (value) => {
-    check(
-      Array.isArray(value) && value.length && value.length <= 8 && value.every((s) => typeof s === 'string'),
-      'Select 1–8 skills on each side.',
-    )
-    const result = unique(value)
-    check(
-      result.every((s) => skills.includes(s)),
-      'Choose a skill from the directory.',
-    )
-    return result
-  }
-  const offer = list(b.offer),
-    want = list(b.want)
-  check(!want.some((s) => offer.includes(s)), 'Choose different skills to teach and learn.')
-  check(levels.includes(b.level) && Number.isInteger(b.semester) && b.semester >= 1 && b.semester <= 12)
-  check(b.hidden === undefined || typeof b.hidden === 'boolean')
-  const profile = {
-    hidden: b.hidden === true,
-    name: clean(b.name, 50),
-    dept: clean(b.dept, 60),
-    semester: b.semester,
-    bio: clean(b.bio, 180),
-    availability: clean(b.availability, 80),
-    level: b.level,
-    offer,
-    want,
-    category: groups.find((g) => catalog[g].includes(offer[0])),
-  }
+  const profile = validateProfile(b,req.uid)
   const photo = await decodePicture(b.photo)
   check(
     req.store

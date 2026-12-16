@@ -170,10 +170,10 @@ export function Radar({
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
   }, [expanded])
-  const loops = mode === 'circles' ? circles(visible) : []
+  const loops = React.useMemo(() => mode === 'circles' ? circles(visible) : [], [mode, visible])
   const index = cycle % Math.max(loops.length, 1)
   const loop = loops[index]
-  const nodes = visible.slice(0, compact ? 6 : 18)
+  const nodes = React.useMemo(() => visible.slice(0, compact ? 6 : 18), [visible, compact])
   const selected = (mode === 'list' ? visible : nodes).find((p) => p.id === id) || visible[0]
   return (
     <div className={'radar instrument' + (expanded ? ' expanded' : '') + (paused ? ' paused' : '')}>

@@ -2,7 +2,7 @@ name: Verify SkillLoop
 on:
   pull_request:
   push:
-    branches: [main, codex/skillloop-v2]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,7 +24,8 @@ jobs:
       - run: npm ci
       - run: npm audit --audit-level=high
       - run: npm test
-      - run: npm run build
+      - run: npm run build:sites
+      - run: node --test tests/hosting.mjs
       - run: npx --no-install playwright install --with-deps chromium firefox webkit
       - run: npm run test:browser
       - run: npm run test:engines

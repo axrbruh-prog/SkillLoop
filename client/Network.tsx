@@ -55,6 +55,34 @@ function Face({ person, r }: { person: Student; r: number }) {
     </>
   )
 }
+// The tick marks and spokes never change when a student is selected or the view pans.
+const Grid = React.memo(function Grid({ stretch }: { stretch: number }) {
+  return (
+    <g transform={`scale(${stretch} 1)`} stroke="#505950" fill="none" pointerEvents="none">
+      {[78, 136, 188, 222, 258, 312].map((r, i) => (
+        <circle
+          r={r}
+          key={r}
+          stroke={i === 4 ? '#728174' : '#465447'}
+          strokeDasharray={i % 2 ? '2 6' : undefined}
+        />
+      ))}
+      {Array.from({ length: 120 }, (_, i) => (
+        <path
+          key={i}
+          transform={'rotate(' + i * 3 + ')'}
+          d={'M0 -307v' + (i % 10 ? 4 : 14)}
+          stroke={i % 10 ? '#495349' : '#bbc5ba'}
+        />
+      ))}
+      <path d="M-340 0H340M0 -340V340" strokeDasharray="2 5" />
+      {Array.from({ length: 12 }, (_, i) => (
+        <path key={i} transform={'rotate(' + i * 30 + ')'} d="M0 -94V-297" stroke="#516052" opacity=".38" />
+      ))}
+    </g>
+  )
+})
+
 export function Network({
   nodes,
   selected,
@@ -114,8 +142,34 @@ export function Network({
     ])
     zoom(next)
   }
+  const transform = { transform: 'translate(' + offset[0] + 'px,' + offset[1] + 'px) scale(' + scale + ')' }
+  const viewBox = `${-350 * stretch} -350 ${700 * stretch} 700`
   return (
     <div className="scope">
+      <svg className="orbits" aria-hidden="true" viewBox={viewBox}>
+        <g style={transform}>
+          <g transform={`scale(${stretch} 1)`} stroke="#505950" fill="none">
+            <circle r="258" fill="#121914" fillOpacity=".5" />
+            <circle
+              className="orbit"
+              r="290"
+              pathLength="100"
+              stroke="#899389"
+              strokeWidth="2"
+              strokeDasharray="10 2 1 12"
+            />
+            <circle
+              className="orbit inner"
+              r="87"
+              pathLength="100"
+              stroke={lime}
+              strokeWidth="3"
+              strokeDasharray="6 2 1 41"
+              opacity=".72"
+            />
+          </g>
+        </g>
+      </svg>
       <div className="coordinates" aria-hidden="true">
         {Math.round(offset[0])} X &nbsp; {Math.round(offset[1])} Y
       </div>
@@ -141,7 +195,7 @@ export function Network({
       <svg
         className="network"
         ref={canvas}
-        viewBox={`${-350 * stretch} -350 ${700 * stretch} 700`}
+        viewBox={viewBox}
         aria-label="Student connections"
         tabIndex={0}
         onKeyDown={(e) => {
@@ -181,58 +235,8 @@ export function Network({
           e.currentTarget.classList.remove('dragging')
         }}
       >
-        <g
-          className="pan"
-          style={{
-            transform: 'translate(' + offset[0] + 'px,' + offset[1] + 'px) scale(' + scale + ')',
-          }}
-        >
-          <g transform={`scale(${stretch} 1)`} stroke="#505950" fill="none" pointerEvents="none">
-            <circle r="258" fill="#121914" fillOpacity=".5" />
-            <circle
-              className="orbit"
-              r="290"
-              pathLength="100"
-              stroke="#899389"
-              strokeWidth="2"
-              strokeDasharray="10 2 1 12"
-            />
-            <circle
-              className="orbit inner"
-              r="87"
-              pathLength="100"
-              stroke={lime}
-              strokeWidth="3"
-              strokeDasharray="6 2 1 41"
-              opacity=".72"
-            />
-            {[78, 136, 188, 222, 258, 312].map((r, i) => (
-              <circle
-                r={r}
-                key={r}
-                stroke={i === 4 ? '#728174' : '#465447'}
-                strokeDasharray={i % 2 ? '2 6' : undefined}
-              />
-            ))}
-            {Array.from({ length: 120 }, (_, i) => (
-              <path
-                key={i}
-                transform={'rotate(' + i * 3 + ')'}
-                d={'M0 -307v' + (i % 10 ? 4 : 14)}
-                stroke={i % 10 ? '#495349' : '#bbc5ba'}
-              />
-            ))}
-            <path d="M-340 0H340M0 -340V340" strokeDasharray="2 5" />
-            {Array.from({ length: 12 }, (_, i) => (
-              <path
-                key={i}
-                transform={'rotate(' + i * 30 + ')'}
-                d="M0 -94V-297"
-                stroke="#516052"
-                opacity=".38"
-              />
-            ))}
-          </g>
+        <g className="pan" style={transform}>
+          <Grid stretch={stretch} />
           {threads.map(({ p, q, d, reciprocal }) => {
             const highlight = p === selected || q === selected
             return (

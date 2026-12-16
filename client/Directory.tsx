@@ -14,7 +14,7 @@ import { Avatar } from './Avatar'
 import { Studio } from './Studio'
 import { Radar } from './Radar'
 import { groups, levels, match, catalog } from './model'
-import { results } from './search'
+import { results, filterPeers } from './search'
 import { SearchBox, Highlight } from './SearchBox'
 import { rankedPeers, type State, type Student, type Send } from './core'
 export type Peer = Student &
@@ -207,21 +207,7 @@ export function Directory({
   }
   const all = rankedPeers(me, students, swaps)
   const student = all.find((p) => p.id === modal?.id)
-  const eligible = all.filter(
-    (s) =>
-      (!category || s.offer.some((k) => catalog[category as keyof typeof catalog].includes(k))) &&
-      (!level || level === s.level) &&
-      (!direction ||
-        (direction === 'both'
-          ? s.reciprocal
-          : direction === 'out'
-            ? s.teach.length
-            : direction === 'in'
-              ? s.learn.length
-              : !s.score)) &&
-      s.score >= minimum &&
-      (!only || s.reciprocal),
-  )
+  const eligible = filterPeers(all, { category, level, direction, minimum, only })
   const peers = results(eligible, q, scope).map(({ peer, hits }) => ({ ...peer, hits }))
   const filters: [string, () => void][] = [
     [

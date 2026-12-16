@@ -664,13 +664,13 @@ dialog .detail {
   overflow: hidden;
   user-select: none;
 }
-.network .pan {
+.network .pan, .orbits > g {
   transition: transform 0.3s cubic-bezier(0.22, 0.8, 0.26, 1);
 }
-.network .orbit {
+.orbits .orbit {
   animation: revolution 55s linear infinite;
 }
-.network .orbit.inner {
+.orbits .orbit.inner {
   animation-duration: 24s;
   animation-direction: reverse;
 }
@@ -695,7 +695,7 @@ dialog .detail {
 @keyframes measureMatch {
   from { transform: scaleX(0); }
 }
-.network.dragging .pan {
+.network.dragging .pan, .scope:has(.dragging) .orbits > g {
   transition: none;
 }
 .network.dragging {
@@ -1038,7 +1038,7 @@ body:has(.expanded) :is(header, footer, .dark .headline, .dark .filters, .skip) 
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .network .pan {
+  .network .pan, .orbits > g {
     transition: none;
   }
 }

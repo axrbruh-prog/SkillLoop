@@ -1,3 +1,5 @@
+import { catalog } from './model.js'
+
 // Search-only aliases; compatibility and actual skill IDs are unchanged.
 const skillAliases = {
   'Graphic Design': ['graphic designing', 'graphics design', 'graphic designer', 'graphics'],
@@ -85,11 +87,19 @@ function quality(term, word) {
 
 // Only parse explicit directions. Unrecognised words remain mandatory.
 function clauses(query, scope) {
-  const phrase = normalize(query)
-    .replace(/^teach me /, 'teach ')
-    .replace(/^i (?:want to |would like to )?learn /, 'teach ')
+  if (query.length > 160 || !['all', 'teach', 'learn'].includes(scope)) return null
+  const raw = query.normalize('NFKC')
+  if (/[<>]|\+\+|\b[\w]+#/.test(raw)) return null
+  const phrase = normalize(raw.replace(/\b(?:[a-z]\.)+[a-z]\.?\b/gi, (s) => s.replaceAll('.', '')))
+    .replace(/^(?:i m |i am )?looking for /, '')
+    .replace(/^i need help (?:with|in) /, 'teach ')
+    .replace(/\bi (?:can |could |will |want to )?(?:teach|offer) /g, 'wants ')
+    .replace(/\bi (?:want to |would like to )?learn /g, 'teach ')
+    .replace(/\bteach me /g, 'teach ')
+    .replace(/^(.+) (?:teachers?|tutors?|mentors?)$/, 'teach $1')
+    .replace(/ (?:in|from) (.+)$/, (all, dept) => (departments.has(dept) ? ' ' + dept : all))
+    .replace(/ and (?!who |want|teach|offer|learn)/g, ' ')
   if (!phrase) return query.trim() ? null : []
-  if (/[<>]/.test(query) || query.length > 160 || !['all', 'teach', 'learn'].includes(scope)) return null
   const parts = phrase.split(
     /(?:^| )(?:(?:find |show me )?(?:someone|students?|people|peers?) )?(?:(?:and |who |that |can |to )*)(teach(?:es|ing)?|offers?|offering|wants?(?: to learn)?|learn(?:s|ing)?)(?: |$)/,
   )
@@ -128,7 +138,7 @@ function evaluate(peer, parts) {
     const exactDept = departments.get(phrase)
     const options = fields(peer, scope).filter((f) => {
       if (exactDept) return f.side === 'dept' && f.phrases.includes(phrase)
-      if (exactSkill && (f.side === 'offer' || f.side === 'want')) return f.value === exactSkill
+      if (exactSkill) return f.value === exactSkill || (f.side === 'name' && f.phrases.includes(phrase))
       return true
     })
     const terms = [...new Set(phrase.split(' '))]
@@ -204,4 +214,26 @@ export function suggestions(peers, query, scope = 'all') {
     }
   }
   return [...seen.values()].slice(0, 6)
+}
+
+/** @template T
+ * @param {T[]} all
+ * @returns {T[]}
+ */
+export function filterPeers(all, { category, level, direction, minimum = 0, only }) {
+  return all.filter(
+    (s) =>
+      (!category || s.offer.some((k) => catalog[category].includes(k))) &&
+      (!level || level === s.level) &&
+      (!direction ||
+        (direction === 'both'
+          ? s.reciprocal
+          : direction === 'out'
+            ? s.teach.length
+            : direction === 'in'
+              ? s.learn.length
+              : !s.score)) &&
+      s.score >= minimum &&
+      (!only || s.reciprocal),
+  )
 }

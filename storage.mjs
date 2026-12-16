@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
-import { mkdirSync } from 'node:fs'
-import { resolve, relative } from 'node:path'
+import { mkdirSync, existsSync, realpathSync, lstatSync } from 'node:fs'
+import { resolve, relative, sep, isAbsolute } from 'node:path'
 import { profiles, originalCount } from './seed.mjs'
 
 export function openStore(location) {
@@ -32,11 +32,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS active_pair ON swaps(min(sender,recipient),max
 }
 
 const folder = resolve(process.env.DATA_DIR || '.local')
-for (const dir of ['dist', 'client', 'node_modules']) {
-  if (!relative(resolve(dir), folder).startsWith('..'))
-    throw Error('Data must be stored outside served directories.')
+function checkFolder(path) {
+  for (const dir of ['dist', 'client', 'node_modules']) {
+    const root = existsSync(dir) ? realpathSync(dir) : resolve(dir)
+    const diff = relative(root, path)
+    if (!isAbsolute(diff) && diff !== '..' && !diff.startsWith('..' + sep))
+      throw Error('Data must be stored outside served directories.')
+  }
 }
+checkFolder(folder)
 mkdirSync(folder, { recursive: true, mode: 0o700 })
-export const permanent = openStore(
-  process.argv.includes('--test-db') ? ':memory:' : resolve(folder, 'skillloop.sqlite'),
-)
+checkFolder(realpathSync(folder))
+const database = resolve(folder, 'skillloop.sqlite')
+if (lstatSync(database, { throwIfNoEntry: false })?.isSymbolicLink())
+  throw Error('Refusing a symbolic link for the database.')
+export const permanent = openStore(process.argv.includes('--test-db') ? ':memory:' : database)

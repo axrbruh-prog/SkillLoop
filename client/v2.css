@@ -72,17 +72,26 @@
   color: #a9baa8;
   pointer-events: none;
 }
-.instrument .network {
+.instrument :is(.network, .orbits) {
   display: block;
   height: clamp(505px, calc(100svh - 322px), 1100px);
 }
-.instrument.expanded .network {
+.instrument.expanded :is(.network, .orbits) {
   height: calc(100svh - 151px);
   min-height: 470px;
 }
+.orbits {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  pointer-events: none;
+  contain: strict;
+  will-change: transform;
+}
+.network { position: relative; }
 /* Move the markings along each orbit without rotating the full SVG layer. */
-.network .orbit,
-.network .orbit.inner {
+.orbits .orbit,
+.orbits .orbit.inner {
   animation-name: orbitTicks;
 }
 @keyframes orbitTicks {
@@ -289,8 +298,8 @@
   .radar.instrument {
     grid-template-columns: minmax(0, 1fr);
   }
-  .instrument .network,
-  .instrument.expanded .network {
+  .instrument :is(.network, .orbits),
+  .instrument.expanded :is(.network, .orbits) {
     height: auto;
     aspect-ratio: 1.27;
     min-height: 0;
@@ -334,8 +343,8 @@
   .coordinates {
     display: none;
   }
-  .instrument .network,
-  .instrument.expanded .network {
+  .instrument :is(.network, .orbits),
+  .instrument.expanded :is(.network, .orbits) {
     aspect-ratio: 1;
   }
   .instrument .triangle {
