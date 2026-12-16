@@ -133,61 +133,112 @@ function near(a,b) {
   return short.slice(i)===long.slice(i+1)
 }
 
+
+const departments = new Map(Object.entries(departmentAliases).flatMap(([name, aliases]) =>
+  [name,...aliases].map(key=>[key,[name,...aliases]])))
+const skills = new Map(Object.entries(skillAliases).flatMap(([name, aliases]) =>
+  [normalize(name),...aliases].map(key=>[key,name])))
+const abbreviations = new Set(['js','ui','ux', ...Object.values(departmentAliases).flat()])
+
 function quality(term,word) {
   if(term===word) return 4
-  if(term.length>=2 && word.startsWith(term)) return 3
+  if(abbreviations.has(term)) return 0
+  if(word.startsWith(term)) return 3
   if(term.length>=4 && word.length>=4 && near(term,word)) return 1
   return 0
 }
 
-function fields(peer,scope) {
-  const result=[]
-  function add(value,weight,aliases=[]) {
-    for(const candidate of [value,...aliases]) {
-      const phrase=normalize(candidate)
-      if(phrase) result.push({phrase,words:phrase.split(' '),weight})
-    }
+// Only parse explicit directions. Unrecognised words remain mandatory.
+function clauses(query,scope) {
+  const phrase = normalize(query)
+  if (!phrase) return query.trim() ? null : []
+  if (/[<>]/.test(query) || query.length>160 || !['all','teach','learn'].includes(scope)) return null
+  const parts = phrase.split(/(?:^| )(?:(?:find |show me )?(?:someone|students?|people|peers?) )?(?:(?:and |who |that |can |to )*)(teach(?:es|ing)?|offers?|offering|wants?(?: to learn)?|learn(?:s|ing)?)(?: |$)/)
+  const result = []
+  if(parts[0]) result.push([scope,parts[0]])
+  for(let i=1;i<parts.length;i+=2){
+    const direction = /^(teach|offer)/.test(parts[i]) ? 'teach' : 'learn'
+    if(!parts[i+1] || (scope!=='all' && direction!==scope)) return null
+    result.push([direction,parts[i+1]])
   }
-  if(scope==='all') {
-    add(peer.name,9)
-    add(peer.dept,5,departmentAliases[normalize(peer.dept)] || [])
-    add(peer.category,4)
-  }
-  if(scope!=='learn') for(const skill of peer.offer) add(skill,8,skillAliases[skill] || [])
-  if(scope!=='teach') for(const skill of peer.want) add(skill,2,skillAliases[skill] || [])
   return result
 }
 
-export function searchScore(peer,query,scope='all') {
-  const phrase=normalize(query.slice(0,160))
-  if(!phrase) return 0
-  const terms=[...new Set(phrase.split(' '))]
-  const searchable=fields(peer,scope)
-  let score=0
-  for(const term of terms) {
-    let best=0
-    for(const field of searchable) for(const word of field.words) {
-      const q=quality(term,word)
-      if(q) best=Math.max(best,q*100+field.weight)
-    }
-    if(!best) return -1
-    score+=best
+function fields(peer,scope) {
+  const result=[]
+  function add(value,side,weight,aliases=[]) {
+    const phrases=[normalize(value),...aliases]
+    result.push({value,side,weight,phrases,words:phrases.join(' ').split(' ')})
   }
-  const exact=searchable.filter(f=>f.phrase===phrase)
-  if(exact.length) score+=20+Math.max(...exact.map(f=>f.weight))
-  return score
+  if(scope==='all') {
+    add(peer.name,'name',9)
+    add(peer.dept,'dept',5,departments.get(normalize(peer.dept)))
+    add(peer.category,'category',4)
+  }
+  if(scope!=='learn') for(const skill of peer.offer) add(skill,'offer',8,skillAliases[skill])
+  if(scope!=='teach') for(const skill of peer.want) add(skill,'want',2,skillAliases[skill])
+  return result
 }
 
-/** Preserve compatibility order as a tie-breaker and never mutate the input.
+function evaluate(peer,parts) {
+  if(!parts) return null
+  const hits=[]
+  let score=0
+  for(const [scope,phrase] of parts) {
+    const exactSkill=skills.get(phrase)
+    const exactDept=departments.get(phrase)
+    const options=fields(peer,scope).filter(f=>{
+      if(exactDept) return f.side==='dept' && f.phrases.includes(phrase)
+      if(exactSkill && (f.side==='offer'||f.side==='want')) return f.value===exactSkill
+      return true
+    })
+    for(const term of new Set(phrase.split(' '))){
+      let best=0,hit
+      for(const field of options){
+        const q=Math.max(...field.words.map(word=>quality(term,word)))
+        if(!q) continue
+        const rank=q*100+field.weight+(field.phrases.includes(phrase)?20:0)
+        if(rank>best){best=rank; hit=field}
+      }
+      if(!hit) return null
+      score+=best
+      if(!hits.includes(hit)) hits.push(hit)
+    }
+  }
+  return {score,hits}
+}
+
+export function searchScore(peer,query,scope='all') {
+  return evaluate(peer,clauses(query,scope))?.score ?? -1
+}
+
+/** Stable sort preserves compatibility order on relevance ties.
  * @template T
  * @param {T[]} peers
  * @param {string} query
  * @param {'all'|'teach'|'learn'} [scope]
- * @returns {T[]}
  */
-export function searchPeers(peers,query,scope='all') {
-  return peers.map((peer,index)=>({peer,index,relevance:searchScore(peer,query,scope)}))
-    .filter(result=>result.relevance>=0)
-    .sort((a,b)=>b.relevance-a.relevance || a.index-b.index)
-    .map(result=>result.peer)
+export function results(peers,query,scope='all'){
+  const parts=clauses(query,scope)
+  return peers.flatMap(peer=>{
+    const result=evaluate(peer,parts)
+    return result ? [{peer,...result}] : []
+  }).sort((a,b)=>b.score-a.score)
+}
+
+export function searchPeers(peers,query,scope='all'){
+  return results(peers,query,scope).map(r=>r.peer)
+}
+
+// A completion must match at least one currently eligible profile.
+export function suggestions(peers,query,scope='all'){
+  const seen=new Map()
+  for(const {hits} of results(peers,query,scope)){
+    for(const {value,side} of hits){
+      const label=({offer:'Teaches',want:'Wants',dept:'Department',category:'Discipline',name:'Student'})[side]
+      const text=side==='offer'?'Teaches '+value:side==='want'?'Wants '+value:value
+      if(!seen.has(text)) seen.set(text,{value,label,text})
+    }
+  }
+  return [...seen.values()].slice(0,6)
 }

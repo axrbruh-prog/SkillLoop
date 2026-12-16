@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import {
   ArrowUpRight,
   ArrowRightLeft,
-  Search,
+  X,
   RotateCcw,
   LayoutGrid,
   ArrowDownLeft,
@@ -14,9 +14,10 @@ import { Avatar } from './Avatar'
 import { Studio } from './Studio'
 import { Radar } from './Radar'
 import { groups, levels, match, catalog } from './model'
-import { searchPeers } from './search'
+import { results } from './search'
+import { SearchBox, Highlight } from './SearchBox'
 import { rankedPeers, type State, type Student, type Send } from './core'
-export type Peer = Student & ReturnType<typeof match> & { active: boolean }
+export type Peer = Student & ReturnType<typeof match> & { active: boolean; hits?: {side:string;value:string}[] }
 export type Open = (s: Peer, compose: boolean) => void
 export function Artwork({ p }: { p: Student }) {
   const n = groups.indexOf(p.category)
@@ -110,7 +111,7 @@ export function PeerCard({ p, open, featured }: { p: Peer; open: Open; featured:
         <Artwork p={p} />
         <span className="micro">
           <Mark group={p.category} />
-          {p.category}
+          <Highlight p={p} field="category" values={[p.category]} />
         </span>
         <b key={p.score} className={p.reciprocal ? 'mutual' : ''}>
           {p.reciprocal ? 'Reciprocal · ' : ''}
@@ -127,9 +128,9 @@ export function PeerCard({ p, open, featured }: { p: Peer; open: Open; featured:
         <div className="who">
           <Avatar person={p} />
           <div>
-            <h3>{p.name}</h3>
+            <h3><Highlight p={p} field="name" values={[p.name]} /></h3>
             <span>
-              {p.dept}
+              <Highlight p={p} field="dept" values={[p.dept]} />
               {p.demo ? ' · Demo' : ''}
             </span>
           </div>
@@ -146,14 +147,14 @@ export function PeerCard({ p, open, featured }: { p: Peer; open: Open; featured:
             Teaches
           </b>
           <div>
-            {p.offer.join(', ')}
+            <Highlight p={p} field="offer" values={p.offer} />
             <small>{p.level} · self-rated</small>
           </div>
           <b className="micro">
             <ArrowDownLeft />
             Wants
           </b>
-          <div>{p.want.join(', ')}</div>
+          <div><Highlight p={p} field="want" values={p.want} /></div>
         </div>
       </div>
       <div className="cardActions">
@@ -202,22 +203,18 @@ export function Directory({
       (!level || level === s.level) &&
       (!only || s.reciprocal),
   )
-  const peers = searchPeers(eligible, q, scope)
+  const peers = results(eligible,q,scope).map(({peer,hits})=>({...peer,hits}))
+  const filters:[string,()=>void][]=[
+    [q.trim(),()=>search('')],
+    [scope==='teach'?'Teaches':scope==='learn'?'Wants to learn':'',()=>setScope('all')],
+    [category,()=>choose('')],[level,()=>setLevel('')],[only?'Reciprocal':'',()=>toggle(false)]
+  ]
+  const alternatives=[...new Set(eligible.flatMap(p=>scope==='learn'?p.want:p.offer))].slice(0,3)
   return (
     <section className={radar ? 'directory dark' : 'directory'}>
       <div className="headline">
         <h1>{radar ? 'Skill radar' : 'SkillLoop'}</h1>
-        <label className="search">
-          <Search />
-          <input
-            type="search"
-            aria-label="Search students and skills"
-            value={q}
-            onChange={(e) => search(e.target.value)}
-            placeholder={scope === 'teach' ? 'Search skills students teach…' : scope === 'learn' ? 'Search skills students want…' : 'Search students, skills or departments…'}
-            maxLength={160}
-          />
-        </label>
+        <SearchBox value={q} change={search} scope={scope} peers={eligible} />
       </div>
       {!radar && (
         <div className="categories">
@@ -272,11 +269,14 @@ export function Directory({
           Reset
         </button>
       </div>
+      {filters.some(([name])=>name)&&<div className="activeFilters">{filters.map(([name,clear],i)=>name&&
+        <button key={i} aria-label={'Remove '+name} onClick={clear}>{name}<X /></button>)}</div>}
       {!peers.length ? (
         <div className="empty">
           <ScanSearch />
           <h2>No students found</h2>
           <p>{q.trim() ? 'Try another spelling, a shorter query or Search all. Clear filters to see every student.' : 'No students match these filters. Clear filters to see every student.'}</p>
+          {!!alternatives.length&&<div className="alternatives">Try {alternatives.map(s=><button key={s} onClick={()=>search(s)}>{s}</button>)}</div>}
           <button className="secondary" onClick={reset}>
             Clear filters
           </button>

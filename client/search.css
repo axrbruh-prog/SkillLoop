@@ -1,0 +1,24 @@
+.search { position:relative; z-index:4 }
+.search input { min-width:0 }
+#suggestions { position:absolute; inset:100% -1px auto; border:1px solid #60685e; background:var(--canvas); color:inherit; max-height:45svh; overflow:auto }
+.dark #suggestions { background:#1b201d; color:#fff }
+#suggestions [role=option] { display:flex; justify-content:space-between; align-items:center; padding:10px 16px; min-height:46px; gap:12px; cursor:pointer }
+#suggestions [role=option]:is(:hover,[aria-selected=true]), mark { background:var(--accent); color:var(--ink) }
+#suggestions small { white-space:nowrap }
+.filters,.activeFilters,.alternatives { display:flex; align-items:center; flex-wrap:wrap }
+.activeFilters,.alternatives { gap:8px; margin:0 0 16px }
+.activeFilters button,.alternatives button { border:1px solid currentColor; font-size:16px; padding:6px 12px; min-height:36px; max-width:100% }
+.activeFilters button:hover,.alternatives button:hover { color:var(--ink); background:var(--accent) }
+.activeFilters svg { width:16px; flex-shrink:0 }
+.alternatives { justify-content:center; margin:18px 0 }
+.dark .filters { gap:12px }
+body:has(.expanded) .activeFilters { display:none }
+@media(max-width:900px) {
+  .directory .filters,.directory.dark .filters { display:flex; gap:8px; flex-wrap:wrap }
+  .directory .filters .micro { width:100% }
+  .directory .filters select,.directory .filters button,.directory .filters label { min-height:44px; flex:1 1 auto; font-size:16px }
+  .directory .filters button { flex-grow:0 }
+  .directory .filters label { white-space:nowrap }
+  .directory .filters select { min-width:120px; max-width:100% }
+  .activeFilters button { min-height:44px }
+}
