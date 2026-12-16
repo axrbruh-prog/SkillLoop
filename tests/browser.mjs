@@ -214,7 +214,7 @@ try {
   await visible(a.locator('.network'))
   await check(a, 'radar')
   await visible(a.locator('aside img'))
-  await visible(a.locator('.pin image'))
+  await visible(a.locator('.pinPosition image'))
   await click(a, 'Expand')
   await check(a, 'expanded')
   await click(a, 'Zoom in')

@@ -83,9 +83,14 @@ export function Studio({
           )}
         </div>
       ) : active ? (
-        <a href="#exchanges" className="secondary">View active exchange ↗</a>
+        <a href="#exchanges" className="secondary">
+          View active exchange ↗
+        </a>
       ) : !teach.length || !learn.length ? (
-        <p role="status">A swap needs a skill each student wants from the other. Update your profile or use the Reciprocal only filter.</p>
+        <p role="status">
+          A swap needs a skill each student wants from the other. Update your profile or use the Reciprocal
+          only filter.
+        </p>
       ) : (
         <>
           <form
@@ -110,7 +115,9 @@ export function Studio({
                   ))}
                 </select>
               </label>
-              <ArrowLeftRight />
+              <div className="exchangeArrows" aria-hidden="true">
+                <ArrowLeftRight />
+              </div>
               <label>
                 What I learn
                 <select name="learn" defaultValue={learn[0]}>
@@ -161,7 +168,7 @@ export function Studio({
             </button>
           </form>
           {review && !stale && (
-            <div className="detail">
+            <div className="detail agreement">
               <h3>
                 {review.teach} ↔ {review.learn}
               </h3>
@@ -186,7 +193,7 @@ export function Studio({
                   send('swaps', { ...review, recipient: student.id, duration: Number(review.duration) })
                 }
               >
-                Send request <ArrowRight />
+                {busy ? 'Sending…' : 'Send request'} <ArrowRight />
               </button>
             </div>
           )}

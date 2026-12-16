@@ -6,7 +6,8 @@ import {
   EyeOff,
   Mail,
   LockKeyhole,
-  ScanFace,
+  Pause,
+  Play,
   ChevronDown,
   Users,
 } from 'lucide-react'
@@ -15,25 +16,28 @@ import { Logo, Mark } from './Identity'
 import { api } from './core'
 
 export function Auth({ ready }: { ready: () => Promise<void> }) {
+  const [paused, pause] = useState(false)
   const [join, setJoin] = useState(false),
     [show, setShow] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
-  const [google,enableGoogle]=useState(false)
-  useEffect(()=>{
-    const issue=new URLSearchParams(location.search).get('auth')
-    if(issue){
-      const messages:Record<string,string>={
-        expired:'Sign-in expired. Start again from this page.',
-        cancelled:'Google sign-in was cancelled.',
-        exists:'An account already uses that email. Sign in with your original method.',
-        invalid:'Google could not verify this sign-in. Retry or use email.'
+  const [google, enableGoogle] = useState(false)
+  useEffect(() => {
+    const issue = new URLSearchParams(location.search).get('auth')
+    if (issue) {
+      const messages: Record<string, string> = {
+        expired: 'Sign-in expired. Start again from this page.',
+        cancelled: 'Google sign-in was cancelled.',
+        exists: 'An account already uses that email. Sign in with your original method.',
+        invalid: 'Google could not verify this sign-in. Retry or use email.',
       }
-      setError(messages[issue]||messages.invalid)
-      history.replaceState(null,'','/')
+      setError(messages[issue] || messages.invalid)
+      history.replaceState(null, '', '/')
     }
-    api('google').then(data=>enableGoogle(data.enabled)).catch(()=>enableGoogle(false))
-  },[])
+    api('google')
+      .then((data) => enableGoogle(data.enabled))
+      .catch(() => enableGoogle(false))
+  }, [])
   const [demos, setDemos] = useState<{ id: number; name: string; skill: string; category: string }[]>([])
   const [all, expand] = useState(false)
   useEffect(() => {
@@ -55,7 +59,7 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
   }
   return (
     <main className="entry">
-      <section className="print">
+      <section className={paused ? 'print still' : 'print'}>
         <div className="mast">
           <Logo />
           <span className="micro">University skill exchange</span>
@@ -66,11 +70,7 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
             <circle cx="400" cy="280" r="216" />
             <path d="M0 280H800M400 0V560" strokeDasharray="2 5" />
             {Array.from({ length: 120 }, (_, i) => (
-              <path
-                key={i}
-                d={'M400 32v' + (i % 10 ? 5 : 14)}
-                transform={'rotate(' + i * 3 + ' 400 280)'}
-              />
+              <path key={i} d={'M400 32v' + (i % 10 ? 5 : 14)} transform={'rotate(' + i * 3 + ' 400 280)'} />
             ))}
           </svg>
           <img src="/links.png" alt="" />
@@ -97,10 +97,6 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
       </section>
       <section className="access">
         <div className="sheet">
-          <div className="micro line">
-            <ScanFace size={19} />
-            Student access
-          </div>
           <motion.h1
             key={String(join)}
             initial={{ opacity: 0, y: 8 }}
@@ -123,12 +119,24 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
               {join ? 'Sign in' : 'Create account'} <ArrowUpRight size={16} />
             </button>
           </p>
-          <button className="googleButton" disabled={busy||!google} onClick={async()=>{
-            setBusy(true)
-            try{location.assign((await api('google/start',{})).url)}
-            catch(e){setError((e as Error).message);setBusy(false)}
-          }}>Continue with Google</button>
-          {!google&&<small className="providerNote">Google sign-in is unavailable here. Use email to continue.</small>}
+          <button
+            className="googleButton"
+            disabled={busy || !google}
+            onClick={async () => {
+              setBusy(true)
+              try {
+                location.assign((await api('google/start', {})).url)
+              } catch (e) {
+                setError((e as Error).message)
+                setBusy(false)
+              }
+            }}
+          >
+            Continue with Google
+          </button>
+          {!google && (
+            <small className="providerNote">Google sign-in is unavailable here. Use email to continue.</small>
+          )}
           <form
             onInput={() => setError('')}
             onSubmit={(e) => {
@@ -218,6 +226,13 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
           )}
         </div>
       </section>
+      <button
+        className="pauseArt"
+        onClick={() => pause(!paused)}
+        aria-label={paused ? 'Resume artwork' : 'Pause artwork'}
+      >
+        {paused ? <Play /> : <Pause />}
+      </button>
     </main>
   )
 }

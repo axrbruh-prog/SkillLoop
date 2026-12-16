@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { Avatar } from './Avatar'
 import { Check, ArrowRightLeft, ArrowRight, BookOpenCheck } from 'lucide-react'
 import { motion } from 'motion/react'
-import { rankedPeers, type Send, type Student, type State } from './core'
+import { api, rankedPeers, type Send, type Student, type State } from './core'
 const statuses = ['Pending', 'Accepted', 'Rejected', 'Completed']
 export function Records({
   swaps,
@@ -14,13 +14,23 @@ export function Records({
 }: State & { me: Student; passport: boolean; send: Send; busy: boolean }) {
   const [status, filter] = useState('All'),
     [direction, choose] = useState('All')
+  const [switchError, setSwitchError] = useState('')
+  async function switchDemo(id: number) {
+    try {
+      await api('demo', { id })
+      location.reload()
+    } catch (err) {
+      setSwitchError((err as Error).message)
+    }
+  }
   const done = swaps.filter((s) => s.status === 'Completed')
-  const next = !passport && rankedPeers(me, students, swaps).find(p => p.reciprocal && !p.active)
+  const next = !passport && rankedPeers(me, students, swaps).find((p) => p.reciprocal && !p.active)
   const directed = swaps.filter(
     (s) => direction === 'All' || (s.sender === me.id ? 'Outgoing' : 'Incoming') === direction,
   )
   const history = passport ? done : directed.filter((s) => status === 'All' || s.status === status)
   const total = done.reduce((n, s) => n + s.duration, 0)
+  const partners = new Set(done.map((s) => (s.sender === me.id ? s.recipient : s.sender))).size
   const learned = [...new Set(done.map((s) => (s.sender === me.id ? s.learn : s.teach)))]
   const taught = [...new Set(done.map((s) => (s.sender === me.id ? s.teach : s.learn)))]
   return (
@@ -35,6 +45,13 @@ export function Records({
           <h2>
             {done.length} {done.length === 1 ? 'swap' : 'swaps'} · {total} min
           </h2>
+          <div className="statistics">
+            <span>{learned.length} learned</span>
+            <span>{taught.length} taught</span>
+            <span>
+              {partners} {partners === 1 ? 'partner' : 'partners'}
+            </span>
+          </div>
           <p>Learned / {learned.join(', ') || '—'}</p>
           <p>Taught / {taught.join(', ') || '—'}</p>
           {!!done.length && (
@@ -52,11 +69,7 @@ export function Records({
             {statuses.map((k) => {
               const count = directed.filter((s) => s.status === k).length
               return (
-                <button
-                  key={k}
-                  aria-pressed={status === k}
-                  onClick={() => filter(status === k ? 'All' : k)}
-                >
+                <button key={k} aria-pressed={status === k} onClick={() => filter(status === k ? 'All' : k)}>
                   <span className="micro">{k}</span>
                   <span key={count}>{String(count).padStart(2, '0')}</span>
                 </button>
@@ -79,9 +92,12 @@ export function Records({
           </div>
         </>
       )}
+      {switchError && <p role="alert">{switchError}</p>}
       {next && (
         <p className="suggestion">
-          <a href="#discover">Recommended exchange · {next.name} · {next.score}% match ↗</a>
+          <a href="#discover">
+            Recommended exchange · {next.name} · {next.score}% match ↗
+          </a>
         </p>
       )}
       {!history.length && (
@@ -118,6 +134,11 @@ export function Records({
                 <Avatar person={other} />
                 {other.name}
               </h3>
+              {!!me.demo && !passport && (
+                <button className="link demoSwitch" onClick={() => switchDemo(other.id)}>
+                  Try as {other.name}
+                </button>
+              )}
               <p>
                 {s.duration} min · {s.when}
               </p>
@@ -138,6 +159,12 @@ export function Records({
               <div className="micro">
                 Sent → {s.status === 'Completed' ? 'Accepted → ' : ''}
                 <strong>{s.status}</strong>
+              </div>
+              <div className="statusTrack" aria-hidden="true">
+                <i />
+                <i data-on={s.status !== 'Pending'} />
+                <i data-on={!!s.firstConfirmation} />
+                <i data-on={s.status === 'Completed'} />
               </div>
               {s.status === 'Pending' && !out && (
                 <>
