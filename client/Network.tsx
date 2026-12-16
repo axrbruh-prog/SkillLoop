@@ -1,13 +1,13 @@
 import React, { useMemo, useRef, useState } from 'react'
 import { Minus, Plus, LocateFixed } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { positions } from './layout'
 import { match } from './model'
 import { initials } from './Avatar'
 import type { Student } from './core'
 import type { Peer } from './Directory'
 
 const center = 350
-const ring = 223
 const lime = 'var(--accent)'
 const silver = '#e5ebe1'
 const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value))
@@ -52,34 +52,27 @@ export function Network({
   nodes,
   selected,
   me,
-  pick,
+  pick,compact,paused,
 }: {
   nodes: Peer[]
   selected: Peer
   me: Student
-  pick: (id: number) => void
+  pick: (id: number) => void;compact:boolean;paused:boolean
 }) {
   const reduced = useReducedMotion()
   const canvas = useRef<SVGSVGElement>(null)
   const [stretch, resize] = useState(1)
   React.useLayoutEffect(() => {
     const observer = new ResizeObserver(([{contentRect: box}]) =>
-      resize(Math.min(1.55, Math.max(1, box.width / box.height))))
+      resize(Math.min(2.1, Math.max(1, box.width / box.height))))
     observer.observe(canvas.current!)
     return () => observer.disconnect()
   }, [])
   const [scale, zoom] = useState(1)
   const [offset, pan] = useState([0, 0])
   const drag = useRef<number[]>([])
-  const points = useMemo(
-    () =>
-      nodes.map((p, i) => {
-        const angle = (i / nodes.length) * 360 - 90
-        const a = (angle * Math.PI) / 180
-        return { p, angle, x: ring * stretch * Math.cos(a), y: ring * Math.sin(a), flip: Math.cos(a) < -0.001 }
-      }),
-    [nodes, stretch],
-  )
+  const points=useMemo(()=>positions(nodes,stretch,compact),[nodes,stretch,compact])
+  const r=compact?39:24
   // Avoid recomputing every pair of students on every pointer move.
   const threads = useMemo(
     () =>
@@ -111,6 +104,7 @@ export function Network({
   }
   return (
     <div className="scope">
+      <div className="coordinates" aria-hidden="true">{Math.round(offset[0])} X &nbsp; {Math.round(offset[1])} Y</div>
       <div className="zoom">
         <output aria-label="Zoom level">{Math.round(scale * 100)}%</output>
         <button
@@ -122,7 +116,7 @@ export function Network({
           <Plus />
         </button>
         <button
-          title="Reset view"
+          title="Zoom to fit and reset view"
           aria-label="Reset view"
           onClick={() => {
             zoom(1)
@@ -145,6 +139,19 @@ export function Network({
         ref={canvas}
         viewBox={`${-350 * stretch} -350 ${700 * stretch} 700`}
         aria-label="Student connections"
+        tabIndex={0}
+        onKeyDown={e=>{
+          if(e.key==='+'||e.key==='=')adjust(.5)
+          if(e.key==='-')adjust(-.5)
+          if(e.key==='0')adjust(1-scale)
+          const delta: Record<string,number[]>={ArrowUp:[0,50],ArrowDown:[0,-50],ArrowLeft:[50,0],ArrowRight:[-50,0]}
+          if(delta[e.key]&&scale>1){
+            e.preventDefault()
+            const limit=center*(scale-1)
+            const [dx,dy]=delta[e.key]
+            pan([clamp(offset[0]+dx,limit*stretch),clamp(offset[1]+dy,limit)])
+          }
+        }}
         style={{ touchAction: scale === 1 ? 'pan-y' : 'none', cursor: scale === 1 ? 'default' : 'grab' }}
         onPointerDown={(e) => {
           if (scale === 1 || (e.target as Element).closest('[role=button]')) return
@@ -172,29 +179,16 @@ export function Network({
           }}
         >
           <g transform={`scale(${stretch} 1)`} stroke="#505950" fill="none" pointerEvents="none">
-            <circle r="198" fill="#0c100e" fillOpacity=".68" />
-            <circle r="174" stroke="#829380" strokeWidth="12" opacity=".07" />
-            <circle className="orbit" r="182" pathLength="100" stroke="#aabaac"
-              strokeDasharray="12 4 1 17 6 10" opacity=".65" />
-            <circle className="orbit inner" r="69" pathLength="100" stroke={lime}
-              strokeWidth="2" strokeDasharray="6 2 1 41" opacity=".6" />
-            {[64, 118, 174, 198, 223, 248].map((r, i) => (
-              <circle
-                r={r}
-                key={r}
-                opacity={i === 4 ? 0.9 : 0.52}
-                strokeDasharray={i % 2 ? '3 6' : undefined}
-              />
-            ))}
-            {Array.from({ length: 120 }, (_, i) => (
-              <path
-                key={i}
-                transform={'rotate(' + i * 3 + ')'}
-                d={'M0 -197v' + (i % 10 ? 4 : 12)}
-                stroke={i % 10 ? '#495349' : '#919d90'}
-              />
-            ))}
-            <path d="M-215 0H215M0 -215V215" strokeDasharray="2 5" />
+            <circle r="258" fill="#121914" fillOpacity=".5"/>
+            <circle className="orbit" r="290" pathLength="100" stroke="#899389" strokeWidth="2" strokeDasharray="10 2 1 12" />
+            <circle className="orbit inner" r="87" pathLength="100" stroke={lime}
+              strokeWidth="3" strokeDasharray="6 2 1 41" opacity=".72" />
+            {[78,136,188,222,258,312].map((r,i)=><circle r={r} key={r} stroke={i===4?'#728174':'#465447'} strokeDasharray={i%2?'2 6':undefined}/>)}
+            {Array.from({length:120},(_,i)=><path key={i} transform={'rotate('+i*3+')'}
+              d={'M0 -307v'+(i%10?4:14)} stroke={i%10?'#495349':'#bbc5ba'}/>)}
+            <path d="M-340 0H340M0 -340V340" strokeDasharray="2 5"/>
+            {Array.from({length:12},(_,i)=><path key={i} transform={'rotate('+i*30+')'} d="M0 -94V-297" stroke="#516052" opacity=".38"/>)}
+            <path className="orbit sweep" d="M0 0V-288" stroke={lime} opacity=".26"/>
           </g>
           {threads.map(({ p, q, d, reciprocal }) => {
             const highlight = p === selected || q === selected
@@ -205,7 +199,7 @@ export function Network({
                 fill="none"
                 stroke={reciprocal ? lime : '#a9b7ae'}
                 strokeWidth={highlight ? 1.6 : 1}
-                opacity={highlight ? 0.72 : 0.12}
+                opacity={highlight ? 0.62 : 0.13}
                 className="thread"
               />
             )
@@ -236,7 +230,7 @@ export function Network({
                 />
                 {split && <path d={into} className="wire" pathLength="1" fill="none" stroke={lime} strokeWidth="2" />}
                 {active &&
-                  !reduced &&
+                  !reduced && !paused &&
                   [p.teach.length ? out : '', p.learn.length ? into : ''].map(
                     (path, i) =>
                       path && <Pulse key={path} path={path} color={color} delay={i ? 0.85 : 0.5} />,
@@ -246,17 +240,16 @@ export function Network({
           })}
           </AnimatePresence>
           <g className="origin">
-            <circle r="37" fill="#101110" stroke={lime} strokeDasharray="1 4" strokeWidth="2" />
-            <circle r="31" fill={lime} />
-            <Face person={me} r={28} />
-            <text y="55" textAnchor="middle" fontSize="15" fill={lime} fontWeight="bold">
+            <circle r={compact?50:41} fill="#101110" stroke={lime} strokeDasharray="1 4" strokeWidth="2" />
+            <circle r={compact?44:35} fill={lime} />
+            <Face person={me} r={compact?40:32} />
+            <text y={compact?76:61} textAnchor="middle" fontSize={compact?26:17} fill={lime} fontWeight="bold">
               YOU
             </text>
           </g>
-          {points.map(({ p, x, y, angle, flip }) => {
+          {points.map(({ p, x, y, label }) => {
             const active = selected === p,
               color = p.reciprocal ? lime : p.score ? silver : '#738078'
-            const name = p.name.length > 13 ? p.name.split(' ')[0].slice(0, 11) + '…' : p.name
             return (
               <g
                 key={p.id}
@@ -283,7 +276,7 @@ export function Network({
                 <title>{p.name}</title>
                 {active && (
                   <circle
-                    r="29"
+                    r={r+8}
                     stroke={lime}
                     strokeDasharray="16 6"
                     strokeWidth="2"
@@ -291,31 +284,21 @@ export function Network({
                     className="lock"
                   />
                 )}
-                {active && <circle r="25" stroke={lime} strokeWidth="6" opacity=".23" fill="none" />}
+                {active && <circle r={r+4} stroke={lime} strokeWidth="6" opacity=".23" fill="none" />}
                 <circle
                   className="ring"
-                  r="22"
+                  r={r}
                   fill="#101110"
                   stroke={color}
                   strokeWidth={p.score ? 3 : 1.6}
                 />
-                <Face person={p} r={19} />
-                <g transform={'rotate(' + (flip ? angle + 180 : angle) + ')'}>
-                  <rect x={flip ? -126 : 0} y="-22" width="126" height="44" fill="transparent" />
-                  <text
-                    className="radialName"
-                    x={flip ? -37 : 37}
-                    y="6"
-                    textAnchor={flip ? 'end' : 'start'}
-                    fill={active ? lime : p.score ? silver : '#bbc2ba'}
-                    fontSize="18"
-                    fontWeight={active ? 'bold' : 'normal'}
-                    textLength={name.length > 8 ? 83 : undefined}
-                    lengthAdjust="spacingAndGlyphs"
-                  >
-                    {name}
-                  </text>
-                </g>
+                <Face person={p} r={r-3} />
+                {label&&<g transform={'translate('+label.x+' '+label.y+')'}>
+                  <rect x={-label.width/2-2} y={compact?-17:-12} width={label.width+4} height={compact?34:24} fill={active?lime:'#101511'} />
+                  <text className="radialName" textAnchor="middle" y={compact?9:6}
+                    fill={active?'#101110':p.score?silver:'#b2beb5'} fontWeight="bold" fontSize={compact?28:18}
+                    textLength={label.width-6} lengthAdjust="spacingAndGlyphs">{label.name}</text>
+                </g>}
               </g>
             )
           })}

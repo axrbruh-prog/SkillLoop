@@ -1,0 +1,79 @@
+/* Radar */
+.radar.instrument { align-items:start; gap:2vw; grid-template-columns:minmax(0,1fr) clamp(330px,28vw,460px); padding-top:14px }
+.instrument .viewport { min-width:0 }
+.instrument .legend,.directions,.radarActions,.person,.readout { display:flex; align-items:center; gap:10px }
+.instrument .legend { flex-wrap:nowrap; justify-content:flex-start }
+.instrument .legend button { width:auto; min-height:44px; white-space:nowrap }
+.instrument .legend .expand { margin-left:auto }
+.instrument .legend .playback { width:44px }
+.directions { gap:16px; flex-wrap:wrap }
+.directions button { min-height:44px; font-weight:400; font-size:16px; gap:6px; color:#d3dbd1 }
+.directions button svg { height:16px; width:16px }
+.directions button:first-child svg,.directions button:is(:hover,[aria-pressed=true]) { color:var(--accent) }
+.directions button[aria-pressed=true] { text-decoration:underline; text-underline-offset:6px }
+.instrument .scope { margin-top:0; background-color:#0d110f; background-image:linear-gradient(#849e8712 1px,transparent 1px),linear-gradient(90deg,#849e8712 1px,transparent 1px); background-size:32px 32px }
+.coordinates { position:absolute; top:15px; left:16px; font:12px Consolas,monospace; color:#a9baa8; pointer-events:none }
+.instrument .network { display:block; height:clamp(505px,calc(100svh - 322px),1100px) }
+.instrument.expanded .network { height:calc(100svh - 151px); min-height:470px }
+.network .orbit.sweep { animation-duration:19s }
+.instrument .network .pin .radialName { stroke:none }
+.instrument .network .pin[aria-pressed=true] .radialName { fill:#101110 }
+.instrument .network .pin:focus-visible .ring { stroke:#fff; stroke-width:6 }
+.instrument .zoom button { width:44px; height:44px }
+.instrument.paused * { animation-play-state:paused!important }
+.instrument.paused :is(.wire,.flow,.pin,.origin,.lock,.coverage>div,aside,.person,.readout strong,.steps li) {animation:none!important}
+.instrument.paused .flow {stroke-dasharray:none}
+.instrument .mapNote { font-size:15px; line-height:1.35; color:#b6c3b8; margin-top:10px }
+.instrument aside { border:1px solid #414c43; padding:clamp(16px,1.6vw,30px); background:#181d19; animation:arrive .33s ease-out }
+@keyframes arrive { from{ transform:translateX(10px);opacity:.5 } }
+.instrument .person { gap:18px; padding-bottom:20px; border-bottom:1px solid #4a5349 }
+.instrument .person .portrait { --size:62px; outline:1px solid #9cae98; outline-offset:3px }
+.instrument .person h2 { margin:0 0 6px; font-size:clamp(32px,2.7vw,50px) }
+.instrument .person>div { font-size:16px }
+.readout { margin-top:16px; gap:18px }
+.readout>div { flex:1; font-weight:bold }
+.readout strong { font-size:clamp(52px,4.8vw,86px); animation:appear .38s ease-out }
+.instrument .transfer { margin-top:12px; padding-bottom:6px }
+.instrument aside .reason { font-size:16px; margin:6px 0 16px; line-height:1.4 }
+.inventory { display:grid; grid-template-columns:auto 1fr; border-top:1px solid #485148; padding:16px 0; gap:10px 18px }
+.inventory b { color:#b8c8b8; font-size:16px }
+.instrument .radarActions { justify-content:space-between; margin-top:18px }
+.instrument .radarActions>* { margin:0!important; min-height:44px; font-size:17px }
+.instrument .radarActions small { font-size:15px; max-width:50%; min-height:auto }
+.instrument details { margin-bottom:0 }
+.instrument .triangle { height:clamp(440px,60svh,850px) }
+.triangle .flow { stroke-dasharray:1; animation:deliver 6s linear infinite both }
+@keyframes deliver { 0% {stroke-dashoffset:1} 32%,100% {stroke-dashoffset:0} }
+.instrument .triangle text { paint-order:stroke; stroke:#101511; stroke-width:6px; stroke-linejoin:round; pointer-events:none }
+.instrument .triangle g { cursor:default }
+.steps { padding-left:22px }
+.steps li { padding:14px 0; border-top:1px solid #485148; animation:transmit 6s linear infinite }
+.steps li:nth-child(2){ animation-delay:2s }
+.steps li:nth-child(3){ animation-delay:4s }
+.steps em { color:var(--accent); font-style:normal }
+@keyframes transmit { 0%,32%{ border-color:var(--accent) } 33%,100%{border-color:#485148} }
+@media(max-width:1020px){
+  .radar.instrument { grid-template-columns:minmax(0,1fr) }
+  .instrument .network,.instrument.expanded .network { height:auto; aspect-ratio:1.27; min-height:0 }
+  .instrument .zoom {position:relative;inset:auto;flex-direction:row;gap:8px;justify-content:center;align-items:center;background:transparent;padding-top:8px}
+  .instrument .zoom button { border:1px solid #626b60 }
+}
+@media(max-width:640px){
+  .instrument .legend { gap:5px; flex-wrap:wrap }
+  .instrument .legend button { padding:7px; font-size:15px; gap:3px }
+  .instrument .legend .playback { width:36px }
+  .directions { gap:0; justify-content:space-between }
+  .directions button { font-size:15px; gap:3px }
+  .directions button svg,.coordinates { display:none }
+  .instrument .network,.instrument.expanded .network { aspect-ratio:1 }
+  .instrument .triangle { height:auto }
+  .instrument .person .portrait { --size:48px }
+  .instrument .radarActions .primary { padding-inline:12px }
+}
+.googleButton { width:100%; min-height:48px; border:1px solid currentColor; margin:22px 0 8px }
+.googleButton:disabled { opacity:1; color:var(--dim); border-color:var(--border) }
+.googleButton:hover:not(:disabled) { background:var(--ink); color:var(--accent) }
+.providerNote,.demo p { color:var(--dim); font-size:16px; line-height:1.4 }
+.sheet .googleButton~form { margin-top:20px }
+.editor .privacy { display:flex; align-items:center; gap:12px; margin:20px 0; font-weight:400 }
+.editor .privacy input { width:20px; height:20px; margin:0; flex-shrink:0 }

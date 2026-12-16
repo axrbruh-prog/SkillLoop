@@ -186,6 +186,7 @@ export function Directory({
     [category, choose] = useState(''),
     [level, setLevel] = useState(''),
     [only, toggle] = useState(false)
+  const [minimum,setMinimum]=useState(0)
   const [modal, show] = useState<{ id: number; compose: boolean } | null>(null)
   const open: Open = (student, compose) => show({ id: student.id, compose })
   function reset() {
@@ -194,6 +195,7 @@ export function Directory({
     choose('')
     setLevel('')
     toggle(false)
+    setMinimum(0)
   }
   const all = rankedPeers(me, students, swaps)
   const student = all.find((p) => p.id === modal?.id)
@@ -201,13 +203,13 @@ export function Directory({
     (s) =>
       (!category || s.offer.some((k) => catalog[category as keyof typeof catalog].includes(k))) &&
       (!level || level === s.level) &&
-      (!only || s.reciprocal),
+      s.score>=minimum && (!only || s.reciprocal),
   )
   const peers = results(eligible,q,scope).map(({peer,hits})=>({...peer,hits}))
   const filters:[string,()=>void][]=[
     [q.trim(),()=>search('')],
     [scope==='teach'?'Teaches':scope==='learn'?'Wants to learn':'',()=>setScope('all')],
-    [category,()=>choose('')],[level,()=>setLevel('')],[only?'Reciprocal':'',()=>toggle(false)]
+    [minimum?'At least '+minimum+'%':'',()=>setMinimum(0)],[category,()=>choose('')],[level,()=>setLevel('')],[only?'Reciprocal':'',()=>toggle(false)]
   ]
   const alternatives=[...new Set(eligible.flatMap(p=>scope==='learn'?p.want:p.offer))].slice(0,3)
   return (
@@ -254,6 +256,9 @@ export function Directory({
           <option value="teach">Teaches</option>
           <option value="learn">Wants to learn</option>
         </select>
+        {radar&&<select aria-label="Minimum compatibility" value={minimum} onChange={e=>setMinimum(Number(e.target.value))}>
+          {[0,10,25,50,75,90,100].map(n=><option key={n} value={n}>{n?n+'% or more':'Any score'}</option>)}
+        </select>}
         <select aria-label="Proficiency" value={level} onChange={(e) => setLevel(e.target.value)}>
           <option value="">All levels</option>
           {levels.map((l) => (

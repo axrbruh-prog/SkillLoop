@@ -13,6 +13,7 @@ import './app.css'
 import './refine.css'
 import './theme.css'
 import './search.css'
+import './v2.css'
 import { Avatar } from './Avatar'
 import { Moon, Sun } from 'lucide-react'
 

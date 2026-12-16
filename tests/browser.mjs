@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import assert from 'node:assert/strict'
 const root = 'http://127.0.0.1:5297'
 const server = spawn(process.execPath, ['server.mjs', '--production', '--test-db'], {
-  env: { ...process.env, PORT: '5297' },
+  env: { ...process.env, PORT: '5297', HOST:'127.0.0.1', NODE_ENV:'test',APP_ORIGIN:'',TRUSTED_PROXY:'',GOOGLE_CLIENT_ID:'',GOOGLE_CLIENT_SECRET:'' },
   stdio: ['ignore', 'pipe', 'inherit'],
 })
 let browser
@@ -354,7 +354,7 @@ try {
   await a.waitForFunction(old => document.querySelector('aside .micro').innerText !== old, before)
   await click(a, 'Show radar')
   await click(a, 'Select Ali Raza')
-  await visible(a.locator('aside').getByText('Branding', { exact: true }))
+  for(const area of ['.transfer','.inventory'])await visible(a.locator('aside '+area).getByText('Branding',{exact:true}))
   assert.equal(await a.locator('animateMotion').count(), 2)
   await click(a, 'Propose swap')
   assert.deepEqual(await a.locator('[name=teach] option').allTextContents(), ['Branding'])
