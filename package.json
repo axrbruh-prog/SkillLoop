@@ -15,12 +15,16 @@
   },
   "dependencies": {
     "express": "^5.1.0",
+    "express-rate-limit": "^8.7.6",
+    "jose": "^6.3.1",
     "lucide-react": "^0.577.0",
     "motion": "^12.23.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "playwright": "^1.60.0",

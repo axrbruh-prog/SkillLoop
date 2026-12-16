@@ -20,7 +20,7 @@ export function Avatar({ person }: { person: Person }) {
     <span className="portrait" aria-hidden="true" style={{ '--cut': angle + 'deg' } as React.CSSProperties}>
       {initials(person.name)}
       {person.photo && failed !== person.photo && (
-        <img alt="" src={person.photo} onError={() => hide(person.photo!)} />
+        <img key={person.photo} alt="" src={person.photo} onError={() => hide(person.photo!)} />
       )}
     </span>
   )
@@ -43,9 +43,9 @@ async function crop(file: File) {
     ctx.fillRect(0, 0, 256, 256)
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(bitmap, (width - side) / 2, (height - side) / 2, side, side, 0, 0, 256, 256)
-    const url = canvas.toDataURL('image/webp', 0.85)
+    let url = canvas.toDataURL('image/webp', 0.85)
     if (!url.startsWith('data:image/webp;'))
-      throw Error('This browser cannot save WebP. Try Chrome or Edge.')
+      url = canvas.toDataURL('image/jpeg',0.85)
     return url
   } finally {
     bitmap.close()

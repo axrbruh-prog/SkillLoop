@@ -16,7 +16,7 @@ const click = (page, name) => button(page, name).click()
 const visible = (loc) => loc.waitFor({ state: 'visible' })
 const type = (page, name, value) => page.locator('[name="' + name + '"]').fill(value)
 const status = async (page, path, data, expected) =>
-  assert.equal((await page.request.post(root + '/api/' + path, { data })).status(), expected, path)
+  assert.equal((await page.request.post(root + '/api/' + path, { data, headers:{Origin:root} })).status(), expected, path)
 const state = async (page) => (await page.request.get(root + '/api/state')).json()
 async function pageAt(width = 1440) {
   const page = await browser.newPage({
@@ -38,11 +38,16 @@ async function check(page, name) {
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     name + ' overflows',
   )
-  await page.screenshot({ path: '.local/' + name + '.png' })
+  await page.screenshot({ path: '.local/v2/after/' + name + '.png' })
 }
 try {
   await once(server.stdout, 'data')
   browser = await chromium.launch({ executablePath: process.env.TEST_BROWSER || undefined })
+  // Real students only see signed-up peers. Create an independent partner for onboarding.
+  const partner=await browser.newContext()
+  const post=async(path,data)=>partner.request.post(root+'/api/'+path,{data,headers:{Origin:root}})
+  const {uid:actor}=await (await post('register',{email:randomUUID()+'@example.test',password:randomUUID()})).json()
+  assert.equal((await post('profile',{...profiles[1],actor})).status(),200)
   const u = await pageAt()
   await check(u, 'auth')
   const loop = () => u.locator('.sculpt img').evaluate(e => getComputedStyle(e).transform)
@@ -165,6 +170,9 @@ try {
   await b.getByText('Explore demo').tap()
   await check(b, 'mobile-demo')
   await click(a, /Zara Malik/)
+  await visible(a.locator('nav'))
+  // Share only the temporary demo space for this two-person simulation. Session cookies stay independent.
+  await b.context().addCookies((await a.context().cookies()).filter(c=>c.name==='demo'))
   await button(b, /Ali Raza/).tap()
   await visible(a.locator('nav'))
   await visible(b.locator('nav'))
@@ -200,7 +208,8 @@ try {
   await a.getByRole('searchbox').fill('does not exist')
   await visible(a.getByText('No students found'))
   await click(a, 'Clear filters')
-  assert.equal(await a.locator('.peer').count(), profiles.length)
+  assert.equal(await a.locator('.peer').count(), profiles.length-1)
+  assert.ok((await state(a)).students.every(p=>p.demo===1))
   await nav(a, 'radar')
   await visible(a.locator('.network'))
   await check(a, 'radar')

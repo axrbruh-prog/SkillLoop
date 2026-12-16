@@ -222,9 +222,8 @@ export function Directory({
             <button key={g} aria-pressed={category === g} onClick={() => choose(g)}>
               <small aria-hidden="true">
                 {String(
-                  students.filter(
+                  all.filter(
                     (s) =>
-                      s.id !== me.id &&
                       (!g || s.offer.some((k) => catalog[g as keyof typeof catalog].includes(k))),
                   ).length,
                 ).padStart(2, '0')}

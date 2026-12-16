@@ -4,6 +4,7 @@ export type Student = {
   photo: string | null
   id: number
   demo: number
+  hidden?: boolean
   name: string
   dept: string
   semester: number
@@ -33,7 +34,7 @@ export type State = { uid: number; students: Student[]; swaps: Swap[] }
 export function rankedPeers(me: Student, students: Student[], swaps: Swap[]) {
   const active = new Set(swaps.filter(s => ['Pending', 'Accepted'].includes(s.status))
     .map(s => s.sender === me.id ? s.recipient : s.sender))
-  return students.filter(s => s.id !== me.id)
+  return students.filter(s => s.id !== me.id && !s.hidden)
     .map(s => ({ ...s, ...match(me, s), active: active.has(s.id) }))
     .sort((a, b) => Number(b.reciprocal) - Number(a.reciprocal) || b.score - a.score)
 }

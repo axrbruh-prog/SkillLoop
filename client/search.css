@@ -4,6 +4,7 @@
 .dark #suggestions { background:#1b201d; color:#fff }
 #suggestions [role=option] { display:flex; justify-content:space-between; align-items:center; padding:10px 16px; min-height:46px; gap:12px; cursor:pointer }
 #suggestions [role=option]:is(:hover,[aria-selected=true]), mark { background:var(--accent); color:var(--ink) }
+@media(min-width:901px) { .dark #suggestions { right:105px } }
 #suggestions small { white-space:nowrap }
 .filters,.activeFilters,.alternatives { display:flex; align-items:center; flex-wrap:wrap }
 .activeFilters,.alternatives { gap:8px; margin:0 0 16px }

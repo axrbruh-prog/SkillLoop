@@ -1,38 +1,17 @@
 import express from 'express'
-import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto'
 import { promisify } from 'node:util'
-import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { profiles, originalCount } from './seed.mjs'
+import { openStore, permanent } from './storage.mjs'
+import { protect, attemptsByEmail, host, port, origin, cookie, prefix, readCookie, decodePicture } from './security.mjs'
 import { skills, unique, catalog, groups, levels } from './client/model.js'
 
 const app = express()
 const production = process.argv.includes('--production')
-const testing = process.argv.includes('--test-db')
-mkdirSync('.local', { recursive: true })
-const db = new DatabaseSync(testing ? ':memory:' : '.local/skillloop.sqlite')
-const query = (sql) => db.prepare(sql)
-db.exec(`
-CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,salt TEXT,hash BLOB,profile TEXT,demo INTEGER DEFAULT 0);
-CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER REFERENCES users,expires INTEGER);
-CREATE TABLE IF NOT EXISTS pictures(uid INTEGER PRIMARY KEY REFERENCES users, revision TEXT NOT NULL, data BLOB NOT NULL);
-CREATE TABLE IF NOT EXISTS swaps(id INTEGER PRIMARY KEY,sender INTEGER REFERENCES users,recipient INTEGER REFERENCES users,
- agreement TEXT,status TEXT DEFAULT 'Pending',firstConfirmation INTEGER,created INTEGER,updated INTEGER);
-CREATE UNIQUE INDEX IF NOT EXISTS active_pair ON swaps(min(sender,recipient),max(sender,recipient)) WHERE status IN ('Pending','Accepted');`)
 const random = () => randomBytes(32).toString('hex')
 const digest = (t) => createHash('sha256').update(t).digest('hex')
 const derive = (password, salt) =>
   promisify(scrypt)(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 })
-if (query('PRAGMA user_version').get().user_version === 0) {
-  db.exec('BEGIN IMMEDIATE')
-  const names = new Set(query("SELECT lower(json_extract(profile,'$.name')) AS name FROM users").all().map(row => row.name))
-  for (const profile of profiles.slice(names.size ? originalCount : 0))
-    if (!names.has(profile.name.toLowerCase()))
-      query('INSERT INTO users(profile,demo) VALUES(?,1)').run(JSON.stringify(profile))
-  db.exec('PRAGMA user_version = 1')
-  db.exec('COMMIT')
-}
 function check(ok, message = 'Check the information and try again.', status = 400) {
   if (!ok) throw Object.assign(new Error(message), { status, public: true })
 }
@@ -44,29 +23,32 @@ const clean = (s, max = 150) => {
   return s.trim()
 }
 const lifetime = 7 * 86400000
-app.disable('x-powered-by')
-app.use(
-  '/api',
-  (req, res, next) => {
-    res.set('Cache-Control', 'no-store')
-    if (req.method !== 'GET') {
-      check(
-        req.is('application/json') &&
-          (!req.headers.origin || req.headers.origin === 'http://' + req.headers.host),
-        'Invalid origin or content type.',
-        403,
-      )
+protect(app)
+const sandboxes=new Map()
+const demoLifetime=3600000
+setInterval(()=>{
+  for(const [key,box] of sandboxes){
+    if(box.until<=Date.now()){
+      sandboxes.delete(key)
+      box.db.close()
     }
-    req.token = digest(req.headers.cookie?.match(/(?:^|; *)sl=([a-f0-9]{64})(?:;|$)/)?.[1] || '')
-    next()
-  },
-  (req, res, next) =>
-    express.json({ limit: req.path === '/profile' ? '150kb' : '12kb' })(req, res, next),
-)
-
+  }
+},60000).unref()
+const sessionOptions={...cookie,sameSite:'strict'}
+app.use('/api',(req,res,next)=>{
+  req.token=digest(readCookie(req,'sl'))
+  const box=sandboxes.get(digest(readCookie(req,'demo')))
+  req.store=box?.until>Date.now()?box:permanent
+  next()
+},(req,res,next)=>express.json({inflate:false,limit:req.path==='/profile'?'150kb':'12kb'})(req,res,next),
+(req,res,next)=>{
+  if(req.method==='POST')check(req.body && typeof req.body==='object'&&!Array.isArray(req.body))
+  next()
+})
+const examples=openStore(':memory:')
 app.get('/api/demos', (req, res) => {
   res.json(
-    query('SELECT id,profile FROM users WHERE demo=1 ORDER BY id')
+    examples.query('SELECT id,profile FROM users WHERE demo=1 ORDER BY id')
       .all()
       .map(({ id, profile }) => {
         const { name, category, offer } = JSON.parse(profile)
@@ -77,12 +59,22 @@ app.get('/api/demos', (req, res) => {
 app.post('/api/demo', (req, res) => {
   const id = req.body?.id
   check(
-    Number.isSafeInteger(id) && query('SELECT id FROM users WHERE id=? AND demo=1').get(id),
+    Number.isSafeInteger(id) && examples.query('SELECT id FROM users WHERE id=? AND demo=1').get(id),
     'Unknown demo account.',
     403,
   )
-  session(req, res, id)
+  let box=req.store
+  if(box===permanent){
+    check(sandboxes.size<100,'All demo spaces are busy. Try again later.',503)
+    const key=random()
+    box={...openStore(':memory:'),until:Date.now()+demoLifetime}
+    sandboxes.set(digest(key),box)
+    res.cookie(prefix+'demo',key,{...sessionOptions,maxAge:demoLifetime})
+  }
+  session(req,res,id,box)
+  res.json({uid:id})
 })
+app.post('/api/login',attemptsByEmail)
 app.post(['/api/login', '/api/register'], async (req, res) => {
   const email = clean(req.body?.email, 254).toLowerCase(),
     pw = req.body.password
@@ -95,7 +87,7 @@ app.post(['/api/login', '/api/register'], async (req, res) => {
   if (req.path === '/api/register') {
     const salt = random(),
       hash = await derive(pw, salt)
-    const result = query('INSERT OR IGNORE INTO users(email,salt,hash) VALUES(?,?,?)').run(
+    const result = permanent.query('INSERT OR IGNORE INTO users(email,salt,hash) VALUES(?,?,?)').run(
       email,
       salt,
       hash,
@@ -103,43 +95,51 @@ app.post(['/api/login', '/api/register'], async (req, res) => {
     check(result.changes, 'This email is already registered. Sign in instead.', 409)
     uid = result.lastInsertRowid
   } else {
-    const user = query('SELECT id,salt,hash FROM users WHERE email=?').get(email)
+    const user = permanent.query('SELECT id,salt,hash FROM users WHERE email=?').get(email)
     const candidate = await derive(pw, user?.salt ?? random())
     check(user?.hash && timingSafeEqual(candidate, user.hash), 'Email or password is incorrect.', 401)
     uid = user.id
   }
-  session(req, res, uid)
+  session(req,res,uid)
+  res.json({uid})
 })
-function session(req, res, uid) {
-  const token = random()
-  query('DELETE FROM sessions WHERE token=? OR expires<=?').run(req.token, Date.now())
-  query('INSERT INTO sessions VALUES(?,?,?)').run(digest(token), uid, Date.now() + lifetime)
-  res.cookie('sl', token, { httpOnly: true, sameSite: 'strict', maxAge: lifetime }).json({ uid })
+function session(req,res,uid,store=permanent){
+  const token=random()
+  const maxAge=store===permanent?lifetime:store.until-Date.now()
+  req.store.query('DELETE FROM sessions WHERE token=? OR expires<=?').run(req.token,Date.now())
+  store.query('INSERT INTO sessions VALUES(?,?,?)').run(digest(token),uid,Date.now()+maxAge)
+  if(store===permanent)res.clearCookie(prefix+'demo',sessionOptions)
+  res.cookie(prefix+'sl',token,{...sessionOptions,maxAge})
 }
-app.post('/api/logout', (req, res) => {
-  query('DELETE FROM sessions WHERE token=?').run(req.token)
-  res.clearCookie('sl').json({})
+app.post('/api/logout',(req,res)=>{
+  req.store.query('DELETE FROM sessions WHERE token=?').run(req.token)
+  res.clearCookie(prefix+'demo',sessionOptions).clearCookie(prefix+'sl',sessionOptions).json({})
 })
 app.use('/api', (req, res, next) => {
-  req.uid = query('SELECT uid FROM sessions WHERE token=? AND expires>?').get(req.token, Date.now())?.uid
+  req.uid = req.store.query('SELECT uid FROM sessions JOIN users ON users.id=sessions.uid WHERE token=? AND expires>? AND demo=?').get(req.token, Date.now(),Number(req.store!==permanent))?.uid
   if (req.method === 'GET' && req.path === '/session') return req.uid ? state(req, res) : res.json(null)
   check(req.uid, 'Sign in to continue.', 401)
   if (req.method !== 'GET')
     check(req.body?.actor === req.uid, 'Account changed. Refresh before continuing.', 403)
   next()
 })
+// Partners keep access to agreement identities when someone opts out.
+const visible = `(users.id=? OR (demo=? AND coalesce(json_extract(profile,'$.hidden'),0)=0)
+  OR users.id IN (SELECT recipient FROM swaps WHERE sender=? UNION SELECT sender FROM swaps WHERE recipient=?))`
+const access=req=>[req.uid,Number(req.store!==permanent),req.uid,req.uid]
 function state(req, res) {
-  const students = query(
-    'SELECT id,profile,demo,revision FROM users LEFT JOIN pictures ON users.id=pictures.uid WHERE profile IS NOT NULL',
+  const students = req.store.query(
+    'SELECT id,profile,demo,revision FROM users LEFT JOIN pictures ON users.id=pictures.uid WHERE profile IS NOT NULL AND '+visible,
   )
-    .all()
+    .all(...access(req))
     .map(({ id, profile, demo, revision }) => ({
       id,
       demo,
       ...JSON.parse(profile),
+      ...(demo && req.store===permanent?{hidden:true}:{}),
       photo: revision ? '/api/pictures/' + id + '?v=' + revision : null,
     }))
-  const swaps = query(
+  const swaps = req.store.query(
     'SELECT * FROM swaps WHERE sender=? OR recipient=? ORDER BY updated DESC,id DESC',
   ).all(req.uid, req.uid)
   res.json({
@@ -150,50 +150,15 @@ function state(req, res) {
 }
 app.get('/api/state', state)
 app.get('/api/pictures/:id', (req, res) => {
-  const picture = query('SELECT data FROM pictures WHERE uid=? AND revision=?').get(
+  const picture = req.store.query('SELECT data FROM pictures JOIN users ON users.id=pictures.uid WHERE uid=? AND revision=? AND '+visible).get(
     req.params.id,
-    String(req.query.v),
+    String(req.query.v),...access(req),
   )
   check(picture, 'Picture unavailable.', 404)
   res.set('X-Content-Type-Options', 'nosniff').type('image/webp').send(Buffer.from(picture.data))
 })
 
-// The browser crops and re-encodes every source file. Only a fixed-size lossy WebP is stored.
-function decodePicture(value) {
-  if (value === undefined || value === null) return value
-  const error = 'Use a valid picture up to 5 MB.'
-  check(typeof value === 'string' && value.startsWith('data:image/webp;base64,'), error)
-  const data = Buffer.from(value.slice(23), 'base64')
-  check(
-    data.length >= 32 &&
-      data.length <= 98304 &&
-      data.toString('latin1', 0, 4) === 'RIFF' &&
-      data.readUInt32LE(4) === data.length - 8 &&
-      data.toString('latin1', 8, 12) === 'WEBP',
-    error,
-  )
-  // Chromium can wrap VP8 in an extended WebP with a color profile. Store only the image.
-  for (let at = 12; at + 8 <= data.length; ) {
-    const size = data.readUInt32LE(at + 4)
-    const end = at + 8 + size + (size % 2)
-    check(end <= data.length, error)
-    if (data.toString('latin1', at, at + 4) === 'VP8 ') {
-      check(
-        size >= 10 &&
-          data.readUIntLE(at + 11, 3) === 0x2a019d &&
-          data.readUInt16LE(at + 14) === 256 &&
-          data.readUInt16LE(at + 16) === 256,
-        error,
-      )
-      const image = Buffer.concat([data.subarray(0, 12), data.subarray(at, end)])
-      image.writeUInt32LE(image.length - 8, 4)
-      return image
-    }
-    at = end
-  }
-  check(false, error)
-}
-app.post('/api/profile', (req, res) => {
+app.post('/api/profile', async (req, res) => {
   const b = req.body
   check(!('id' in b) || b.id === req.uid, 'You can only edit your own profile.', 403)
   const list = (value) => {
@@ -215,7 +180,9 @@ app.post('/api/profile', (req, res) => {
     want = list(b.want)
   check(!want.some((s) => offer.includes(s)), 'Choose different skills to teach and learn.')
   check(levels.includes(b.level) && Number.isInteger(b.semester) && b.semester >= 1 && b.semester <= 12)
+  check(b.hidden===undefined || typeof b.hidden==='boolean')
   const profile = {
+    hidden: b.hidden===true,
     name: clean(b.name, 50),
     dept: clean(b.dept, 60),
     semester: b.semester,
@@ -226,20 +193,21 @@ app.post('/api/profile', (req, res) => {
     want,
     category: groups.find((g) => catalog[g].includes(offer[0])),
   }
-  const photo = decodePicture(b.photo)
-  db.exec('BEGIN')
+  const photo = await decodePicture(b.photo)
+  check(req.store.query('SELECT 1 FROM sessions WHERE uid=? AND token=? AND expires>?').get(req.uid,req.token,Date.now()),'Sign in again.',401)
+  req.store.db.exec('BEGIN')
   try {
-    query('UPDATE users SET profile=? WHERE id=?').run(JSON.stringify(profile), req.uid)
-    if (photo === null) query('DELETE FROM pictures WHERE uid=?').run(req.uid)
+    req.store.query('UPDATE users SET profile=? WHERE id=?').run(JSON.stringify(profile), req.uid)
+    if (photo === null) req.store.query('DELETE FROM pictures WHERE uid=?').run(req.uid)
     else if (photo)
-      query('INSERT OR REPLACE INTO pictures(uid,revision,data) VALUES(?,?,?)').run(
+      req.store.query('INSERT OR REPLACE INTO pictures(uid,revision,data) VALUES(?,?,?)').run(
         req.uid,
         random().slice(0, 16),
         photo,
       )
-    db.exec('COMMIT')
+    req.store.db.exec('COMMIT')
   } catch (error) {
-    db.exec('ROLLBACK')
+    req.store.db.exec('ROLLBACK')
     throw error
   }
   state(req, res)
@@ -248,8 +216,9 @@ app.post('/api/swaps', (req, res) => {
   const { recipient, teach, learn, duration, when, objective, message } = req.body
   check(Number.isSafeInteger(recipient) && recipient !== req.uid, 'Choose another student.')
   const profile = (id) =>
-    JSON.parse(query('SELECT profile FROM users WHERE id=?').get(id)?.profile ?? 'null')
+    JSON.parse(req.store.query('SELECT profile FROM users WHERE id=? AND demo=?').get(id,Number(req.store!==permanent))?.profile ?? 'null')
   const sender = profile(req.uid), receiver = profile(recipient)
+  check(!receiver?.hidden,'Student unavailable.',403)
   check(
     sender?.offer.includes(teach) && receiver?.want.includes(teach) &&
       receiver.offer.includes(learn) && sender.want.includes(learn) &&
@@ -266,14 +235,14 @@ app.post('/api/swaps', (req, res) => {
     message: clean(message, 300),
   }
   const now = Date.now()
-  const result = query(
+  const result = req.store.query(
     'INSERT OR IGNORE INTO swaps(sender,recipient,agreement,created,updated) VALUES(?,?,?,?,?)',
   ).run(req.uid, recipient, JSON.stringify(data), now, now)
   check(result.changes, 'You already have an active exchange with this student.', 409)
   state(req, res)
 })
 app.post('/api/swaps/:id', (req, res) => {
-  const s = query('SELECT * FROM swaps WHERE id=? AND (sender=? OR recipient=?)').get(
+  const s = req.store.query('SELECT * FROM swaps WHERE id=? AND (sender=? OR recipient=?)').get(
     req.params.id,
     req.uid,
     req.uid,
@@ -295,7 +264,7 @@ app.post('/api/swaps/:id', (req, res) => {
     )
     status = action === 'accept' ? 'Accepted' : 'Rejected'
   }
-  query('UPDATE swaps SET status=?,firstConfirmation=?,updated=? WHERE id=?').run(
+  req.store.query('UPDATE swaps SET status=?,firstConfirmation=?,updated=? WHERE id=?').run(
     status,
     first,
     Date.now(),
@@ -305,7 +274,7 @@ app.post('/api/swaps/:id', (req, res) => {
 })
 app.use('/api', (req, res) => res.status(404).json({ error: 'Unknown request.' }))
 app.use((err, req, res, next) => {
-  if (!err.status) console.error(err)
+  console.warn('Request rejected',req.method,err.status||500)
   res
     .status(err.status || 500)
     .json({ error: err.public ? err.message : 'Could not process this request.' })
@@ -325,5 +294,6 @@ if (production) {
   })
   app.use(vite.middlewares)
 }
-const port = Number(process.env.PORT || 5173)
-app.listen(port, '127.0.0.1', () => console.log('SkillLoop http://127.0.0.1:' + port))
+const server=app.listen(port,host,()=>console.log('SkillLoop '+origin))
+server.requestTimeout=15000
+server.headersTimeout=10000

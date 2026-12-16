@@ -55,7 +55,7 @@ export function Profile({ me, send, busy }: { me?: Student; send: Send; busy: bo
           return setError('Choose at least one skill to teach and one to learn.')
         const fields = Object.fromEntries(new FormData(e.currentTarget))
         if (!processing && !busy)
-          send('profile', { ...fields, semester: Number(fields.semester), offer, want, photo })
+          send('profile', { ...fields, semester: Number(fields.semester), offer, want, photo, hidden: fields.hidden === 'on' })
       }}
     >
       <div className="micro">Student profile</div>
@@ -125,6 +125,8 @@ export function Profile({ me, send, busy }: { me?: Student; send: Send; busy: bo
           />
         </label>
       </div>
+      <label className="privacy"><input type="checkbox" name="hidden" defaultChecked={me?.hidden} />
+        Hide my profile from discovery. Existing exchange partners can still see my profile and picture.</label>
       <div className="pair">
         {picker(true)}
         {picker(false)}
