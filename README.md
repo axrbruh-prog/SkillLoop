@@ -1,92 +1,61 @@
-# SkillLoop
+# SkillLoop V2
 
-**[Watch the two-minute demo · MP4](https://github.com/axrbruh-prog/SkillLoop/releases/download/v1.0.0/SkillLoop.mp4)** · [Release page](https://github.com/axrbruh-prog/SkillLoop/releases/tag/v1.0.0)
-
-A local university marketplace where students teach one another without money changing hands. Discover a peer, see the overlap between two wishlists, negotiate a session and record what both students learned.
+Students find peers, compare wishlists and agree on a two-way learning session. This branch is a release candidate. The [AIRICE ’26 release](https://github.com/axrbruh-prog/SkillLoop/releases/tag/v1.0.0) and [original video](https://github.com/axrbruh-prog/SkillLoop/releases/download/v1.0.0/SkillLoop.mp4) describe V1.
 
 ## Run locally
 
-Use Node.js 24 with npm. The competition build was tested on Windows with Node 24.22.2. From the folder containing package.json, run
+Use Node.js 24 and npm. The server uses built-in SQLite and Sharp's platform-specific image decoder. Install with optional dependencies enabled. Use `npm.cmd` and `npx.cmd` if PowerShell restricts scripts.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [SkillLoop](http://127.0.0.1:5173). The Node process serves both the app and API. No separate SQLite installation, environment file, API keys or external services are required. Stop the running server with Ctrl+C. In a PowerShell environment that restricts npm scripts, use `npm.cmd` in place of `npm`.
+Open [127.0.0.1:5173](http://127.0.0.1:5173). Use that exact host. Stop development before running `npm run build` followed by `npm start` on the same port. The optimized server still defaults to local HTTP. See [deployment and recovery](DEPLOYMENT.md) before public hosting.
 
-To run the optimized local build instead, stop the development server first, then run
+No credentials are required for email registration or the demo. Google is optional and disabled until configured. Copy the relevant settings from `.env.example` to an ignored `.env` for local development. The server reads it at startup.
 
-```sh
-npm run build
-npm start
-```
+### Try a swap
 
-## Judges’ quick start
+1. Choose **Explore demo** and Zara Malik. Search for Python and open Ali Raza. Zara teaches Graphic Design and wants Python Programming. Ali covers the other direction.
+2. Choose **Swap**, select the two skills, enter the goal, proposed time and message, then review and send.
+3. Under Exchanges choose **Try as Ali Raza**, accept and confirm the simulated lesson. Switch back to Zara on that exchange and confirm. Check the completed agreement in Passport.
 
-Use the moon or sun on the sign-in screen or navigation bar to switch themes. The browser remembers your choice. Reduced-motion preferences are respected.
+Each demo space starts with 32 fictional profiles. It is temporary, private to the browser and expires after one hour or a server restart. Signing out ends browser access. Demo changes never write to the persistent directory. Separate browsers get separate spaces. Use fictional information only.
 
-Use **Zara Malik** in a normal window and **Ali Raza** in a private window. Side by side, these show two independent sessions sharing the same database. Two tabs in one browser profile share a cookie. Alternatively, sign out using the exit icon and select the other account.
+For real synchronization, create two email accounts in separate browser profiles. Each needs a name, department, semester, availability, introduction, level and 1–8 different skills on each side. The first offer sets the main discipline. A new installation starts with no registered peers. Registered accounts see other registered profiles. Hide a profile from discovery in Profile. Existing exchange partners retain access to the profile and photo. Emails stay out of the directory. Skill levels and campus affiliation are self-reported.
 
-| Featured demo | Teaches | Wants |
-| --- | --- | --- |
-| Zara Malik | Graphic Design, Branding | Python Programming |
-| Ali Raza | Python Programming, Web Development | Graphic Design |
+## Discover and Radar
 
-Open **Explore demo** on the sign-in page and select a name. The two featured accounts and the fictional students under **View all** are intentionally public demos. No passwords are needed for them. Demo changes are shared and persistent. Use fictional information and images in demo accounts.
+Both views use the same filtered, relevance-ranked results. **Teaches** searches a student's offers. **Wants to learn** searches their wishlist. **Search all** also searches names, departments and disciplines. A discipline filter checks any offered skill in that group. A contradictory scope returns no results. Select a suggestion with arrow keys and Enter or dismiss with Escape. Remove individual filters or reset them together.
 
-To try a private account, choose **Create account**, enter an email and a password of 8–128 characters, then complete the student profile. Select 1–8 offered skills and 1–8 different desired skills. The first offered skill sets the primary discipline. Students can edit their profile, upload a picture, replace it or remove it. Save to persist the changes.
-
-## Two-minute video walkthrough
-
-Prepare both windows before recording. Keep Ali on Exchanges and start with Zara signed out.
-
-| Time | What to show |
+| Try | Meaning |
 | --- | --- |
-| 0:00–0:15 | Choose Zara, open Profile, and show the skills she offers and wants. Mention the upload preview and initials fallback. |
-| 0:15–0:35 | In Discover, search Python and select Developers and Reciprocal only. Open Ali's profile. Explain how they cover each other's entire wishlist. |
-| 0:35–0:55 | Open Radar, select Ali, expand, then zoom in and reset. Highlight the two teaching directions. Exit expanded view. If time permits, show Skill circles and return to the radar. |
-| 0:55–1:20 | Choose Propose swap. Keep Graphic Design and Python Programming. Enter “Make a poster and write a Python loop”, “Friday at 3 pm” and “Meet at the library?” Review and send. |
-| 1:20–1:40 | Show Zara’s outgoing pending request. Switch to Ali, refresh if needed, accept, then confirm completion as a simulation of the finished session. |
-| 1:40–2:00 | Return to Zara, refresh and confirm. Open Passport. Show the completed agreement, duration, skills taught and learned. Reload to demonstrate persistence. |
+| `Pyhton`, `python pro` | Typo or word prefix |
+| `Graphic Designing`, `JS`, `UIUX` | Search aliases |
+| `Raza Ali`, `CS`, `BSCS` | Name or department |
+| `Someone who can teach Python` | Python teachers |
+| `Students teaching Python who want Graphic Design` | Both directions required on the same profile |
 
-If a practice request is pending, the recipient can reject it before recording. If it is already accepted, both students must confirm completion to close it. The server allows only one active agreement per pair. Completed sessions remain in the history.
+The parser supports common English teaching and learning phrases. All remaining terms are required. It normalizes case, accents and punctuation and permits a single edit or adjacent transposition on words at least four characters long. Exact terms rank above prefixes and typos. Names and offers carry more weight than wishlist hits of similar quality. Ties retain the existing reciprocal-first compatibility order. The 160-character query limit, fixed skill catalogue and supported grammar bound the search.
 
-## How it works
+Compatibility remains the rounded mean percentage of the two wishlists covered by the other person's offers. Each skill counts once. An empty wishlist contributes zero. A reciprocal match needs coverage in both directions. For example, half of one wishlist and all of the other gives 75%. Search aliases do not change agreements or the formula in `client/model.js`.
 
-- **Interface.** React and TypeScript render the application. Vite handles development and packaging. CSS, inline SVG, Lucide and Motion provide layout, custom discipline marks, controls and animation. Arial Narrow uses local fonts with fallbacks. The chain artwork and student covers are original illustrations. They do not represent student portfolios.
-- **Data.** Express in `server.mjs` checks each request and uses Node's built-in SQLite driver. The local database is `.local/skillloop.sqlite`. It holds accounts, profiles, pictures, session digests and exchanges. Fresh installations start with 32 fictional students. A one-time upgrade adds up to 16 new profiles to earlier installations, skipping existing names and preserving exchange history. Saves update the current session immediately. Other active sessions refresh on focus, when visible again and approximately every four seconds.
-- **Access.** Registration stores a salted scrypt hash. Random session cookies are HttpOnly and SameSite Strict with a seven-day lifetime. The database stores the SHA-256 digest of the session token. Logout revokes it. The server resolves the current student from the session, checks the submitted actor, and restricts exchange reads and actions to participants. The demo endpoint accepts only rows marked as fictional. Profiles and pictures are visible to signed-in students. Emails and password hashes are excluded from the directory.
-- **Photos.** A JPG, PNG or WebP source up to 5 MB and 40 megapixels is center-cropped in the browser to 256 × 256. The server checks the WebP container, encoded size and dimensions, stores the image in SQLite and changes its URL on replacement. The original file is not retained.
-- **Agreements.** Swap Studio requires each student to offer a skill the other currently wants. The server rechecks both directions on submission. Include a goal, duration, proposed time and message. Only the recipient can accept or reject a pending request. Both participants independently confirm completion. Dashboard counts follow the direction filter. Passport retains completed agreements and their original skills even when profiles change. Duration is the agreed time, not measured attendance.
-- **Matching.** `client/model.js` canonicalizes names, removes duplicates and intersects each wishlist with the other student's offers. Divide each intersection size by its corresponding wishlist size, with zero for an empty wishlist. Average the two fractions, multiply by 100 and round. Reciprocal matches require both intersections and sort first. For example, one of two wishes met in one direction and one of one in the other yields 75%. The score measures coverage, not expertise.
-- **Radar.** The center is the signed-in student. The outer nodes are the top 18 filtered results. Lime indicates reciprocal coverage, white one-way coverage and gray no direct overlap. Curves between peers represent actual skill overlap. Select a node by mouse, touch, Enter or Space. Zoom and drag to pan. Escape leaves expanded view. Show list gives access to every filtered student. Skill circles looks for directed three-person cycles starting with the current student. These are suggestions only.
+Radar maps the first 18 results, or six on a small screen. Placement groups disciplines within each rank band. Select a node by touch, click or keyboard. Zoom with the buttons or + and −, pan by dragging or using the arrows, and fit with 0 or Reset view. Escape exits the expanded canvas. **Show list** includes every filtered result. Bright paths indicate reciprocal coverage. One-way connections show a single transfer. Unconnected students have no direct transfer. The circle view traces three real teaching directions and creates no group agreement. Motion can be paused and follows the system setting.
+
+Changes apply to the saving session immediately. Other visible sessions refresh on focus and approximately every four seconds. Swap Studio rechecks eligibility as profiles change. The server validates both skills again on submission. Only one active agreement is allowed per pair. The recipient decides on pending proposals, and both students independently confirm completion. Passport retains the original agreement and planned minutes after edits.
 
 ## Verification
-
-Run the following from the project root. Playwright's Chromium install is needed only for browser automation. Set `TEST_BROWSER` to an existing Chromium executable to use that instead.
 
 ```sh
 npm test
 npm run build
-npx playwright install chromium
+npx playwright install chromium firefox webkit
 npm run test:browser
+npm run test:engines
+npm audit
 ```
 
-The browser script launches its own production server on port 5297 and uses in-memory SQLite, so testing does not change the demonstration database. Screenshots are written under the ignored `.local` directory.
+Set `TEST_BROWSER` to an installed Chrome executable to use it for Chromium tests. Node tests use temporary data and ports 5398 and 5401. The Chrome lifecycle suite uses port 5297. The cross-engine suite uses 5399, runs axe checks in Chromium and samples frame intervals. Both use in-memory stores and put screenshots under ignored `.local/v2/`. Keep these ports available. Google tests use locally signed fixtures and exercise the authorization request and rejection paths without contacting Google. Real Google sign-in and hosted persistence still require separate verification.
 
-Verified locally on 15 December 2026
-
-- Four Node tests passed, covering the official reciprocal scenario, skill aliases, duplicate removal, unequal coverage, one-way matches, missing skills and directed cycles.
-- The browser suite checked theme persistence, moving artwork and search for a newly seeded student. Editing Ali's skills changed both students' match from 100% to 50%, back to 100%, then 50% and 100% after restoration. It also checked the live recommendation, Circle count, Radar pulses, swap eligibility and reload persistence.
-- TypeScript and the production Vite build passed. Vite printed non-blocking warnings about ignored Motion module directives.
-- Chromium passed registration, profile creation and edits, invalid and valid login, session reload, logout, demo restrictions, photo validation, upload, replacement, authenticated retrieval and removal.
-- Browser tests passed the directory filters, empty state, keyboard entry, touch emulation, map and list selection, expansion, zoom, pan, directional animation, reduced motion, circles and proposal validation.
-- Independent student sessions passed sending, accepting, rejecting and mutual completion. API checks blocked self-requests, duplicate active pairs, forged actors, unrelated accounts and invalid transitions. Dashboard, persistence and Passport checks passed. No unexpected console errors were recorded.
-- Inspected rendered desktop and mobile screenshots at 1440 × 900 and 390 × 844. Mobile testing used emulated Chromium. Other engines, physical phones and screen readers were not tested.
-
-## Scope
-
-This is a loopback-only competition demo. It has no campus identity verification, password reset, OAuth, email delivery or public hosting. Skill levels are self-reported. The directory uses a fixed skill catalogue. All users sharing a running server see its data. Separate installations have separate databases.
-
-The release video uses actual browser interactions against isolated demonstration data. The two confirmations simulate the end of a lesson. The repository excludes databases, test images, dependencies, builds, logs and environment files.
+See [security and deployment notes](DEPLOYMENT.md) for configuration, privacy limits, backup and rollback.
