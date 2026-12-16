@@ -1,28 +1,35 @@
 {
   "name": "skillloop",
-  "version": "1.0.0",
+  "version": "2.0.0-rc.1",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=24.0.0"
   },
   "scripts": {
-    "dev": "node server.mjs",
+    "build:sites": "npm run build && node hosting/build.mjs",
+    "dev": "node --env-file-if-exists=.env server.mjs",
     "build": "tsc --noEmit && vite build client --outDir ../dist --emptyOutDir",
-    "start": "node server.mjs --production",
+    "start": "node --env-file-if-exists=.env server.mjs --production",
     "test": "node --test tests/*.test.mjs",
-    "test:browser": "node tests/browser.mjs"
+    "test:browser": "node tests/browser.mjs",
+    "test:engines": "node tests/engines.mjs"
   },
   "dependencies": {
     "express": "^5.1.0",
+    "express-rate-limit": "^8.7.6",
+    "jose": "^6.3.1",
     "lucide-react": "^0.577.0",
     "motion": "^12.23.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "miniflare": "5.20261210.0",
     "playwright": "^1.60.0",
     "typescript": "^5.9.3",
     "vite": "^7.3.0"

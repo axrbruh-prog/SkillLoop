@@ -16,7 +16,7 @@ export function Profile({ me, send, busy }: { me?: Student; send: Send; busy: bo
     return (
       <fieldset>
         <legend>{teaching ? 'I can teach' : 'I want to learn'}</legend>
-        <p>
+        <p aria-live="polite" key={list.join()}>
           {list.length
             ? list.join(' / ')
             : teaching
@@ -55,7 +55,14 @@ export function Profile({ me, send, busy }: { me?: Student; send: Send; busy: bo
           return setError('Choose at least one skill to teach and one to learn.')
         const fields = Object.fromEntries(new FormData(e.currentTarget))
         if (!processing && !busy)
-          send('profile', { ...fields, semester: Number(fields.semester), offer, want, photo })
+          send('profile', {
+            ...fields,
+            semester: Number(fields.semester),
+            offer,
+            want,
+            photo,
+            hidden: fields.hidden === 'on',
+          })
       }}
     >
       <div className="micro">Student profile</div>
@@ -87,14 +94,7 @@ export function Profile({ me, send, busy }: { me?: Student; send: Send; busy: bo
         </label>
         <label>
           Semester
-          <input
-            type="number"
-            name="semester"
-            min="1"
-            max="12"
-            required
-            defaultValue={me?.semester || 1}
-          />
+          <input type="number" name="semester" min="1" max="12" required defaultValue={me?.semester || 1} />
         </label>
         <label>
           Proficiency · self-reported
@@ -125,13 +125,17 @@ export function Profile({ me, send, busy }: { me?: Student; send: Send; busy: bo
           />
         </label>
       </div>
+      <label className="privacy">
+        <input type="checkbox" name="hidden" defaultChecked={me?.hidden} />
+        Hide my profile from discovery. Existing exchange partners can still see my profile and picture.
+      </label>
       <div className="pair">
         {picker(true)}
         {picker(false)}
       </div>
       {error && <p role="alert">{error}</p>}
       <button className="primary" disabled={busy || processing}>
-        {me ? 'Save changes' : 'Publish profile'}
+        {processing ? 'Preparing picture…' : busy ? 'Saving…' : me ? 'Save changes' : 'Publish profile'}
         <ArrowRight />
       </button>
     </form>

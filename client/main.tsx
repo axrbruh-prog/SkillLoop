@@ -12,18 +12,33 @@ import './style.css'
 import './app.css'
 import './refine.css'
 import './theme.css'
+import './search.css'
+import './v2.css'
 import { Avatar } from './Avatar'
 import { Moon, Sun } from 'lucide-react'
 
 function ThemeSwitch() {
   const [dark, change] = useState(document.documentElement.dataset.theme === 'dark')
   const label = dark ? 'Use light theme' : 'Use dark theme'
-  return <button className="themeSwitch" title={label} aria-label={label} onClick={() => {
-    const theme = dark ? 'light' : 'dark'
-    document.documentElement.dataset.theme = theme
-    change(!dark)
-    try { localStorage.setItem('skillloop.theme', theme) } catch { /* Storage may be disabled. */ }
-  }}>{dark ? <Sun /> : <Moon />}</button>
+  return (
+    <button
+      className="themeSwitch"
+      title={label}
+      aria-label={label}
+      onClick={() => {
+        const theme = dark ? 'light' : 'dark'
+        document.documentElement.dataset.theme = theme
+        change(!dark)
+        try {
+          localStorage.setItem('skillloop.theme', theme)
+        } catch {
+          /* Storage may be disabled. */
+        }
+      }}
+    >
+      {dark ? <Sun /> : <Moon />}
+    </button>
+  )
 }
 
 const pages = ['Discover', 'Radar', 'Exchanges', 'Passport', 'Profile']
@@ -40,6 +55,12 @@ function App() {
     [page, setPage] = useState(route),
     [error, fail] = useState(''),
     [busy, wait] = useState(false)
+  const [notice, notify] = useState('')
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => notify(''), 3500)
+    return () => clearTimeout(timer)
+  }, [notice])
   // Ignore stale refreshes after signing out or submitting a change.
   const generation = useRef(0)
   async function load() {
@@ -47,7 +68,11 @@ function App() {
     try {
       const value: State | null = await api('session')
       if (request !== generation.current) return
-      set((prev) => (!prev || prev.uid === value?.uid ? value : null))
+      set((prev) => {
+        if (prev && prev.uid !== value?.uid) return null
+        // Polling should not restart animations or re-layout an unchanged graph.
+        return prev && JSON.stringify(prev) === JSON.stringify(value) ? prev : value
+      })
       if (!state) fail('')
     } catch (e) {
       if (request !== generation.current) return
@@ -88,6 +113,7 @@ function App() {
     try {
       await api('logout', {})
       set(null)
+      notify('')
       fail('')
       go('Discover')
     } catch {
@@ -101,7 +127,22 @@ function App() {
     wait(true)
     fail('')
     try {
-      set(await api(path, { ...values, actor: state?.uid }))
+      const updated: State = await api(path, { ...values, actor: state?.uid })
+      set(updated)
+      const action = (values as { action?: string }).action
+      notify(
+        path === 'profile'
+          ? 'Profile saved'
+          : path === 'swaps'
+            ? 'Proposal sent'
+            : action === 'confirm'
+              ? updated.swaps.find((s) => path === 'swaps/' + s.id)?.status === 'Completed'
+                ? 'Session complete · Added to your passport'
+                : 'Completion confirmed'
+              : action === 'accept'
+                ? 'Proposal accepted'
+                : 'Proposal declined',
+      )
       if (path === 'profile') go('Discover')
       if (path === 'swaps') go('Exchanges')
       return true
@@ -120,7 +161,13 @@ function App() {
         {error && <button onClick={load}>Retry</button>}
       </main>
     )
-  if (!state) return <><Auth ready={load} /><ThemeSwitch /></>
+  if (!state)
+    return (
+      <>
+        <Auth ready={load} />
+        <ThemeSwitch />
+      </>
+    )
   const me = state.students.find((s) => s.id === state.uid)
   const incoming = state.swaps.filter((s) => s.recipient === state.uid && s.status === 'Pending').length
   const props = { ...state, send, busy, error }
@@ -185,6 +232,11 @@ function App() {
           <Directory {...props} me={me} radar={page === 'Radar'} />
         )}
       </main>
+      {notice && (
+        <div role="status" className="notice">
+          {notice}
+        </div>
+      )}
       <footer>
         SkillLoop / University skill exchange{' '}
         <span>Demo students are fictional. Artwork is illustrative.</span>
