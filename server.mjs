@@ -1,4 +1,5 @@
 import express from 'express'
+import { google } from './google.mjs'
 import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto'
 import { promisify } from 'node:util'
 import { resolve } from 'node:path'
@@ -45,6 +46,7 @@ app.use('/api',(req,res,next)=>{
   if(req.method==='POST')check(req.body && typeof req.body==='object'&&!Array.isArray(req.body))
   next()
 })
+google(app,permanent,session)
 const examples=openStore(':memory:')
 app.get('/api/demos', (req, res) => {
   res.json(

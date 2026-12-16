@@ -19,6 +19,21 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
     [show, setShow] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
+  const [google,enableGoogle]=useState(false)
+  useEffect(()=>{
+    const issue=new URLSearchParams(location.search).get('auth')
+    if(issue){
+      const messages:Record<string,string>={
+        expired:'Sign-in expired. Start again from this page.',
+        cancelled:'Google sign-in was cancelled.',
+        exists:'An account already uses that email. Sign in with your original method.',
+        invalid:'Google could not verify this sign-in. Retry or use email.'
+      }
+      setError(messages[issue]||messages.invalid)
+      history.replaceState(null,'','/')
+    }
+    api('google').then(data=>enableGoogle(data.enabled)).catch(()=>enableGoogle(false))
+  },[])
   const [demos, setDemos] = useState<{ id: number; name: string; skill: string; category: string }[]>([])
   const [all, expand] = useState(false)
   useEffect(() => {
@@ -108,6 +123,12 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
               {join ? 'Sign in' : 'Create account'} <ArrowUpRight size={16} />
             </button>
           </p>
+          <button className="googleButton" disabled={busy||!google} onClick={async()=>{
+            setBusy(true)
+            try{location.assign((await api('google/start',{})).url)}
+            catch(e){setError((e as Error).message);setBusy(false)}
+          }}>Continue with Google</button>
+          {!google&&<small className="providerNote">Google sign-in is unavailable here. Use email to continue.</small>}
           <form
             onInput={() => setError('')}
             onSubmit={(e) => {
@@ -174,6 +195,7 @@ export function Auth({ ready }: { ready: () => Promise<void> }) {
               <summary>
                 <Users /> Explore demo <ChevronDown />
               </summary>
+              <p>Private one-hour demo. Changes stay in this browser and disappear on sign-out.</p>
               <div className="micro line">
                 Fictional students
                 <button type="button" className="more" onClick={() => expand(!all)} aria-expanded={all}>

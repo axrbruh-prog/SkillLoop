@@ -8,6 +8,7 @@ export function openStore(location){
 const query = (sql) => db.prepare(sql)
 db.exec(`
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE,salt TEXT,hash BLOB,profile TEXT,demo INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS google_accounts(subject TEXT PRIMARY KEY,uid INTEGER UNIQUE NOT NULL REFERENCES users);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid INTEGER REFERENCES users,expires INTEGER);
 CREATE TABLE IF NOT EXISTS pictures(uid INTEGER PRIMARY KEY REFERENCES users, revision TEXT NOT NULL, data BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS swaps(id INTEGER PRIMARY KEY,sender INTEGER REFERENCES users,recipient INTEGER REFERENCES users,
